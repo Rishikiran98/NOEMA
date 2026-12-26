@@ -4,10 +4,13 @@ import contextlib
 import io
 import json
 import re
+import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from cpu_first.core import Completion, ModelTransportError
 from cpu_platform import baselines as bl
@@ -72,6 +75,19 @@ class FrozenQuestions(unittest.TestCase):
         if have.returncode != 0:
             self.skipTest(f"NOEMA commit {commit} not in this clone")
         self.assertEqual(qb.check(QA_DIR, REPO_ROOT), [])
+
+    def test_changed_vendored_source_is_refused(self):
+        manifest, _ = qb.load(None, QA_DIR)
+        source = REPO_ROOT / manifest["repos"]["more_itertools"]["path"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root, dest = Path(tmp) / "root", Path(tmp) / "out"
+            copy = root / manifest["repos"]["more_itertools"]["path"]
+            shutil.copytree(source, copy, ignore=shutil.ignore_patterns("__pycache__"))
+            qb.materialize_pinned(manifest, "more_itertools", dest / "same", root)
+            changed = copy / "more_itertools" / "more.py"
+            changed.write_bytes(changed.read_bytes() + b"# edited\n")
+            with self.assertRaisesRegex(SystemExit, "differs from the source"):
+                qb.materialize_pinned(manifest, "more_itertools", dest / "changed", root)
 
     def test_a_changed_file_is_refused_and_freeze_never_overwrites(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -246,6 +262,20 @@ class Bugs(unittest.TestCase):
         _, model, rows = self.run_alone(lambda m: "I cannot see the code.", seconds=0.015)
         alone = rows[0]["arms"]["model_alone"]
         self.assertEqual((alone["correct"], alone["samples"], alone["usable"]), (False, 1, 0))
+
+    def test_the_first_test_run_counts_towards_the_model_alone_cost(self):
+        from cpu_platform import testrun
+        real = testrun.run_tests
+
+        def slow(*args, **kwargs):
+            time.sleep(0.5)
+            return real(*args, **kwargs)
+
+        with mock.patch.object(testrun, "run_tests", slow):
+            _, _, rows = self.run_alone(lambda m: "I cannot see the code.", seconds=0.5)
+        alone = rows[0]["arms"]["model_alone"]
+        self.assertEqual(alone["samples"], 1)              # nothing left of the budget for a second one
+        self.assertGreaterEqual(alone["cost"], 0.5)
 
 
 class CommandLine(unittest.TestCase):

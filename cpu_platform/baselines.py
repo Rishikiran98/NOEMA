@@ -14,7 +14,8 @@ Arms, on the same questions or bugs with the same model:
 **Matched cost.** On each item NOEMA runs first and its whole cost (model, retrieval, checks) is
 the budget. ``model_alone`` draws samples while the next one, at its mean cost so far, still fits
 (always at least one, at most ``--max-samples``, so it can end below the budget; the report shows
-the cost). ``model_retrieval`` reuses NOEMA's own samples, because the prompts and seeds are
+the cost). On bugs its cost includes the test run that produces the failing output it is shown.
+``model_retrieval`` reuses NOEMA's own samples, because the prompts and seeds are
 identical, and is charged for them; what separates the two arms is then only the checking.
 
 **Bugs: what the comparison can and cannot show.** The tests that grade a bug fix are the tests
@@ -202,7 +203,6 @@ def answer_question(model, retriever, question: dict, clock: Clock, *, max_sampl
 def run_qa(split: str, model, out: Path, *, clock: Clock, ids: list[str] | None = None, limit: int | None = None,
            max_samples: int = MAX_SAMPLES, max_tokens: int = 512, resume: bool = False,
            bench_dir: Path = qabench.BENCH_DIR, root: Path = Path("."), log=print) -> list[dict]:
-    from .bugbench import REPOS, materialize
     from .repo_index import RepoIndex
     from .retrieval import Retriever
     manifest, questions = qabench.load(split, bench_dir)
@@ -215,8 +215,7 @@ def run_qa(split: str, model, out: Path, *, clock: Clock, ids: list[str] | None 
             if q["id"] in done:
                 continue
             if q["repo"] not in retrievers:
-                base = materialize(REPOS[q["repo"]], Path(tmp) / q["repo"], root=root,
-                                   commit=manifest["repos"][q["repo"]]["commit"])
+                base = qabench.materialize_pinned(manifest, q["repo"], Path(tmp) / q["repo"], root)
                 with RepoIndex(base, Path(tmp) / f"{q['repo']}.sqlite") as index:
                     index.update()
                     retrievers[q["repo"]] = (Retriever(index), str(base))
@@ -279,8 +278,10 @@ def fix_alone(model, work: Path, mutant: dict, original: str, backend_factory, b
     from .patch import PatchPolicy, _apply_file, applied_diff, apply, parse
     from .sandbox import Sandbox
     from .testrun import run_tests
+    start = time.monotonic()
     with Sandbox(work, backend_factory()) as box:
         baseline = run_tests(box, select=mutant["test_scope"], timeout=600)
+    baseline_s = time.monotonic() - start       # its prompt needs this run, so it counts as cost
     failing = [t for t in baseline.tests if t.outcome in ("failed", "error")]
     if not failing:
         return None
@@ -288,7 +289,7 @@ def fix_alone(model, work: Path, mutant: dict, original: str, backend_factory, b
               + "\n\n".join(f"{t.id} ({t.outcome}):\n{t.message[-1500:]}" for t in failing)
               + "\n\nReply with a unified diff in a ```diff block that makes the failing tests pass without editing tests.")
     spent, diffs, answers = 0.0, [], []
-    while fits(spent, len(diffs), budget, max_samples):
+    while fits(spent, len(diffs), budget - baseline_s, max_samples):
         i = len(diffs)
         done = model.chat(ALONE_FIX_PROMPT, prompt, max_tokens=max_tokens, temperature=0.0 if i == 0 else 0.7,
                           seed=SEED + i)
@@ -310,7 +311,7 @@ def fix_alone(model, work: Path, mutant: dict, original: str, backend_factory, b
             fixed, _, error, _ = _apply_file((work / mutant["file"]).read_text(encoding="utf-8"), patch.files[0])
             exact = error is None and fixed == original
     return {"correct": solved, "exact": exact, "samples": len(diffs), "usable": sum(d is not None for d in diffs),
-            "cost": round(spent, 4), "answer": chosen, "texts": answers}
+            "cost": round(baseline_s + spent, 4), "answer": chosen, "texts": answers}
 
 
 def run_bugs(results: Path, model, out: Path, *, backend_factory, split: str = "dev", sample: int | None = None,

@@ -17,7 +17,8 @@ depends on this comparison.
   charged for them. The only difference between the two arms is the checking.
 - The model alone draws its own samples while the next one is expected to fit, at least one and at
   most `--max-samples` (4). Its prompts are short, so it can end below the budget; the report shows
-  each arm's mean cost.
+  each arm's mean cost. On bugs, the test run that produces the failing output it is shown counts
+  towards its cost.
 
 **The first answer only** is also reported: one attempt with retrieval, no vote and no checks.
 
@@ -25,7 +26,8 @@ depends on this comparison.
 
 [`data/repoqa/questions.jsonl`](../data/repoqa/questions.jsonl): 60 questions, 40 about NOEMA at
 `7a0d95d` and 20 about the vendored more-itertools 10.5.0. Each has a short checkable answer (a number
-or a name) and gold files and lines. The file is frozen by SHA-256, with a seeded split into 24 dev
+or a name) and gold files and lines. The file is frozen by SHA-256, NOEMA by commit and
+more-itertools by a digest of its files, with a seeded split into 24 dev
 and 36 eval questions. They are new questions: the held-out half of the 40 retrieval questions
 ([retrieval.md](retrieval.md)) was already spent, and those have no checkable answers.
 
@@ -59,7 +61,8 @@ What this does and does not show:
 - **NOEMA cannot lose this comparison.** The tests that grade a fix are the tests NOEMA selects with.
   Only the size of the gap is informative.
 - Exact restores of the original code were 38 for NOEMA and 34 without checks.
-- Costs are wall seconds. CPU-seconds: NOT MEASURED.
+- Costs are wall seconds. CPU-seconds: NOT MEASURED. The November file does not time the first test
+  run separately, so the cost shown for the arm without checks leaves it out.
 - It is the dev split and one configuration. Held-out eval: NOT RUN.
 
 How the replay works: the results file has the outcome of every candidate. Without running tests,

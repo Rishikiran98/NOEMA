@@ -24,6 +24,7 @@ import re
 import sys
 import tempfile
 
+from .audit import tree_digest
 from .bugbench import REPOS, materialize, read_jsonl
 from .retrieval import frozen_sha256
 
@@ -103,6 +104,16 @@ def load(split: str | None = None, out_dir: Path = BENCH_DIR) -> tuple[dict, lis
     return manifest, rows
 
 
+def materialize_pinned(manifest: dict, name: str, dest: Path, root: Path = Path(".")) -> Path:
+    """Copy a benchmark repository to ``dest``, refusing source that is not the frozen state."""
+    info = manifest["repos"][name]
+    base = materialize(REPOS[name], dest, commit=info["commit"], root=root)
+    if not info["commit"] and tree_digest(base)[0] != info["tree_sha256"]:
+        raise SystemExit(f"{name}: {info['path']} differs from the source the questions were frozen on "
+                         "(tree SHA-256); restore the original files")
+    return base
+
+
 def freeze(noema_commit: str, seed: int = DEFAULT_SEED, out_dir: Path = BENCH_DIR, created: str = "") -> dict:
     target = out_dir / "manifest.json"
     if target.exists():
@@ -113,7 +124,8 @@ def freeze(noema_commit: str, seed: int = DEFAULT_SEED, out_dir: Path = BENCH_DI
         "schema": "noema-repoqa/1", "frozen_utc": created, "file": "data/repoqa/questions.jsonl",
         "sha256": frozen_sha256(out_dir / "questions.jsonl"), "count": len(questions),
         "repos": {"noema": {"commit": noema_commit},
-                  "more_itertools": {"commit": None, "path": REPOS["more_itertools"].path}},
+                  "more_itertools": {"commit": None, "path": REPOS["more_itertools"].path,
+                                     "tree_sha256": tree_digest(REPOS["more_itertools"].path)[0]}},
         "split_seed": seed, "dev": splits["dev"], "eval": splits["eval"],
         "written": "by Claude Code from the source, before any model or retrieval result on them was seen",
         "bias_note": "the author read the code while writing; these are not independent user questions, and "
@@ -138,8 +150,7 @@ def check(out_dir: Path = BENCH_DIR, root: Path = Path(".")) -> list[str]:
     if len({q["question"].casefold() for q in questions}) != len(ids):
         problems.append("duplicate questions")
     with tempfile.TemporaryDirectory(prefix="noema-repoqa-") as tmp:
-        bases = {name: materialize(REPOS[name], Path(tmp) / name, commit=info["commit"], root=root)
-                 for name, info in manifest["repos"].items()}
+        bases = {name: materialize_pinned(manifest, name, Path(tmp) / name, root) for name in manifest["repos"]}
         for q in questions:
             if q["answer_type"] not in ANSWER_TYPES or not all(is_correct(a, q) for a in q["accept"]):
                 problems.append(f"{q['id']}: accepted answers do not grade as correct")

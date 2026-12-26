@@ -10,7 +10,8 @@
     },
     "more_itertools": {
       "commit": null,
-      "path": "data/bugbench/repos/more_itertools"
+      "path": "data/bugbench/repos/more_itertools",
+      "tree_sha256": "2961ad5cfc64bf51dc2249e8335020f5e542ce843aac63984bd87fa2e30e85ce"
     }
   },
   "split_seed": 20261226,
