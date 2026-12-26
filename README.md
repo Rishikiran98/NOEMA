@@ -1,13 +1,52 @@
 # NOEMA CPU Reasoning Platform v0.10.0
 
-NOEMA is a CPU-first research preview for local reasoning experiments. Python 3.11 or newer is required. The offline suite uses the Python standard library and needs no GPU, model weights, or network access.
+NOEMA is a CPU-only reasoning engine that runs on your own machine. The product being built is **NOEMA Engine: private codebase reasoning with independent verification**. It answers questions about a repository with citations it checks against the source, and it proposes bug fixes that it tests in a sandbox. Your code, prompts and results stay on the machine by default.
 
-## Implemented and research status
+This is a research preview, not a finished product. Python 3.11 or newer is required. The offline test suite uses the Python standard library and needs no GPU, model weights, or network access. Codebase questions and bug fixing need a separately installed local model. This repository is public and MIT licensed; the plan is in the [roadmap](docs/ROADMAP.md).
 
-- The code provides exact arithmetic and limited formal logic checks, a local API, optional SQLite-backed jobs, experiment tooling, and a client for a separate CPU-hosted language model. The scope of verification is limited to the specific checks described in the documentation.
-- `/v1/ask` can route general prompts to a separately installed model. Its output is model-generated and is not independently verified. The offline tests use simulated models; they do not establish real-model accuracy or general reasoning ability.
-- Autonomous AI engineering, broad reliable reasoning, frontier-level performance, a demonstrated general reasoning improvement, and production-grade security remain research goals, not established capabilities.
-- Existing experiment reports and small smoke results are preliminary, not evidence of broad generalization. See [evaluation](docs/evaluation-v09.md), [v0.10 scope](docs/general-v010.md), and [research](docs/research.md).
+## What it does today
+
+| Capability | What is checked | What is not |
+|---|---|---|
+| [Codebase questions](docs/repo-qa.md) | every cited file and line range exists, and quoted code matches the source | whether the answer is right, or a citation is relevant |
+| [Bug fixing](docs/fix-search.md) | the patch follows the [patch rules](docs/patch.md), applies, and passes the previously failing tests and then the full suite, in a sandbox copy | whether the fix is correct beyond those tests |
+| [Audit reports](docs/audit.md) | each checked claim comes with steps to reproduce it | listed in the report itself |
+| Exact arithmetic and [propositional logic](docs/general-v010.md) | the calculation or entailment itself | whether the question was interpreted correctly |
+| [General Q&A](docs/general-v010.md) (`/v1/ask`) | arithmetic written out in the answer, and the syntax of a Python snippet | the answer itself, which stays marked as unverified |
+
+Repository indexing reads Python by function and class, and other text files by line windows. Bug fixing supports Python projects tested with `unittest` or `pytest`.
+
+## Ask questions and fix bugs
+
+Install [llama.cpp](https://github.com/ggml-org/llama.cpp) and start a model in its own window. The results below used `qwen3-coder-30b-a3b`; `--list-models` shows what fits your machine.
+
+```bash
+python -m cpu_platform.launch --list-models
+python -m cpu_platform.launch --model qwen3-coder-30b-a3b
+```
+
+Ask a question about a repository (`.` is the current folder):
+
+```bash
+python -m cpu_platform.repo_qa . "Where are API keys checked?" --expect-model qwen3-coder-30b-a3b
+```
+
+Look for a fix for a repository's failing tests, and write an audit report:
+
+```bash
+python -m cpu_platform.fix_search path/to/repo --backend container --expect-model qwen3-coder-30b-a3b -n 4 --audit audit-reports
+```
+
+`fix_search` prints the proposed change and never edits your repository. The container backend needs Docker ([setup](docs/container.md)). The `dev` backend runs without Docker, but it is **not a security boundary**, so don't use it on code you don't trust. On Windows, use `py` instead of `python`.
+
+The local API also answers codebase questions, at `POST /v2/repo/ask`, for repositories registered with `--repo NAME=PATH`. Bug fixing is command-line only for now.
+
+## Measured so far
+
+- **Bug fixing:** 69 of 136 injected bugs solved (51%, 95% interval 42 to 59%) on the development split, with `qwen3-coder-30b-a3b` on a laptop CPU, up to 4 candidates each and a median of about 7 minutes per bug. "Solved" means the tests covering that function passed. See the [benchmark](docs/bugbench.md).
+- **Partial baseline.** The same model attempts without NOEMA's test runs fix 61 of 136 (45%), and the first attempt alone fixes 58 (43%). The tests that grade a fix are the ones NOEMA selects with, so it cannot score lower here. The model without NOEMA's code search has not been run, so this does not yet show that NOEMA beats the model alone ([comparison](docs/baselines.md), roadmap task M4.3). The held-out evaluation split has not been run.
+- **Codebase questions:** three real-model questions, checked by hand: two correct, one wrong. A larger benchmark is roadmap task M4.2.
+- Broad reliable reasoning, a general reasoning improvement, and production-grade security are goals, not established capabilities. Earlier experiments are preliminary; see [evaluation](docs/evaluation-v09.md) and [research](docs/research.md).
 
 ## Install and verify
 
@@ -21,13 +60,15 @@ python -m examples.verify_semantic
 
 For package installation, create and activate a Python 3.11+ virtual environment and run `python -m pip install .`. This uses the setuptools build backend and may need network access to obtain build dependencies. No runtime dependencies or GPU packages are required. Import with `python -c "import cpu_first, cpu_platform"`. The examples and tests are run from the repository checkout.
 
-The Windows and Linux workflow is in `.github/workflows/ci.yml`. It is configured for manual dispatch to avoid unexpected hosted-runner charges in this private repository. GitHub requires the workflow to be present on the default branch before it can be dispatched. Hosted Windows and Linux validation remains pending. Real model inference is not exercised by that workflow.
+GitHub runs these checks on Linux and Windows with Python 3.11, 3.12 and 3.13 for every pull request and every push to `main` ([workflow](.github/workflows/ci.yml), [results](https://github.com/Rishikiran98/NOEMA/actions/workflows/ci.yml)). They can also be started by hand. They don't run a real model.
 
 ## Licenses and prior documentation
 
 The root [MIT license](LICENSE) retains the repository copyright notice. The nested project's separate MIT copyright notice is preserved in [licenses/LICENSE-CPU-First-Research](licenses/LICENSE-CPU-First-Research). The two original README files are preserved in [docs/README-repository-original.md](docs/README-repository-original.md) and [docs/README-v0.10-original.md](docs/README-v0.10-original.md).
 
 ## Project guide and version history
+
+The rest of this page is kept from earlier versions, newest first. It covers the arithmetic research and the local job service, not the codebase features above.
 
 ## New: general local reasoning preview
 
