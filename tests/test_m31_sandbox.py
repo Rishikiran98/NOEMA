@@ -175,6 +175,9 @@ class Environment(Workspace):
         env = json.loads(r.stdout_tail)
         for name in secrets:
             self.assertNotIn(name, env)
+        # Without it PowerShell finds no modules, and hardware probes in a sandbox hang (Windows).
+        with mock.patch.dict(os.environ, {"PSMODULEPATH": "modules"}):
+            self.assertEqual(self.box.environment()["PSMODULEPATH"], "modules")
         # Inside the sandbox, but beside the repository copy, not in it (M3.3: a test that
         # creates an index in TEMP must not be told it is "inside the repository").
         base, root = str(self.box.root.parent), str(self.box.root)
@@ -228,6 +231,21 @@ class RequestValidation(Workspace):
             with self.subTest(workdir=workdir), self.assertRaises(sb.SandboxError):
                 self.box.run([PY, "-c", "pass"], workdir=workdir)
         self.assertEqual(self.box.run([PY, "-c", "import os; print(os.getcwd())"], workdir="app").workdir, "app")
+
+    def test_workdir_is_reported_relative_when_the_temp_folder_has_another_name(self):
+        # GitHub's Windows runners set %TEMP% to an 8.3 short name (C:\Users\RUNNER~1\...);
+        # a symlinked temp folder is the same case where symlinks are available.
+        real, link = self.tmp / "real-temp", self.tmp / "linked-temp"
+        real.mkdir()
+        try:
+            link.symlink_to(real, target_is_directory=True)
+        except OSError:
+            self.skipTest("symlinks not available")
+        with mock.patch.object(tempfile, "tempdir", str(link)):
+            box = sb.Sandbox(self.repo, sb.DevBackend(acknowledge_not_isolated=True))
+        with box:
+            self.assertEqual(box.run([PY, "-c", "pass"], workdir="app").workdir, "app")
+            self.assertEqual(box.run([PY, "-c", "pass"]).workdir, ".")
 
     def test_not_a_directory(self):
         with self.assertRaises(sb.SandboxError):
