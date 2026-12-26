@@ -173,7 +173,11 @@ class RepoQA:
         self.top_k = top_k
         self.max_context_chars = max_context_chars
 
-    def ask(self, request: EngineRequest, retriever: Retriever, *, request_id: str | None = None) -> EngineResult:
+    def ask(self, request: EngineRequest, retriever: Retriever, *, request_id: str | None = None,
+            answer_format: str = "", temperature: float = 0.0, seed: int | None = None) -> EngineResult:
+        """``answer_format`` is appended to the question the model sees but not to the search query
+        (the M4.2 benchmark asks for a final ``ANSWER:`` line). ``temperature`` and ``seed`` let a
+        caller draw several samples; the defaults are the single deterministic answer."""
         if request.task != "repo_ask":
             raise ValueError("RepoQA answers task 'repo_ask' only")
         started = time.perf_counter()
@@ -216,10 +220,11 @@ class RepoQA:
                 evidence=[], cost=cost, model=None,
                 not_run=[NotRun("model call", "retrieval found no code matching the question; "
                                               "the model was not asked")] + not_measured(cost)))
-        prompt = build_prompt(request.question, shown)
+        prompt = build_prompt(f"{request.question}\n{answer_format}" if answer_format else request.question, shown)
+        sampling = {"seed": seed} if seed is not None else {}
         try:
             completion = self.model.chat(SYSTEM_PROMPT, prompt, max_tokens=request.budget.max_output_tokens,
-                                         temperature=0.0, thinking=request.thinking)
+                                         temperature=temperature, thinking=request.thinking, **sampling)
         except ModelError as exc:
             exc = upstream_error(exc)
             return self._error(request_id, exc, evidence, started)

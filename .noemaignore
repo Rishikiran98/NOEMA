@@ -1,5 +1,7 @@
 # Retrieval evaluation questions: never index them, or each question would match itself.
 data/retrieval/
+# Repository-QA benchmark (M4.2): questions with their answers.
+data/repoqa/
 # Prompt-injection fixtures (M2.5): adversarial on purpose; never index them as NOEMA code.
 data/injection/
 # Fix-search fixtures (M3.5): deliberately buggy repositories, not NOEMA code.

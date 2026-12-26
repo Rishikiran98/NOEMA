@@ -189,8 +189,8 @@ machine was suspended. Their results still count.
 - CPU-seconds and peak RAM: NOT MEASURED.
 
 What this says, and does not:
-- It is one configuration of the M3.5 search, with no model-only or retrieval-only baseline
-  (M4.3).
+- It is one configuration of the M3.5 search. The same samples without test runs fix 61 / 136
+  ([baselines.md](baselines.md), M4.3); the model alone is still NOT RUN.
 - The gap between NOEMA and more-itertools may partly be contamination: more-itertools is
   public and likely in the model's training data.
 
