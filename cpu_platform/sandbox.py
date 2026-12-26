@@ -56,9 +56,10 @@ DEFAULT_MEMORY_BYTES = 2 * 1024 ** 3
 DEFAULT_FILE_BYTES = 256 * 1024 ** 2
 DEAD_PROXY = "http://127.0.0.1:9"           # discard port: connections fail fast
 
-# Environment variables passed through (everything else is dropped).
+# Environment variables passed through (everything else is dropped). Without PSModulePath,
+# Windows PowerShell cannot find its own modules: hardware probes hang until they time out.
 ENV_ALLOW = ("PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "NUMBER_OF_PROCESSORS",
-             "PROCESSOR_ARCHITECTURE", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "PYTHONIOENCODING")
+             "PROCESSOR_ARCHITECTURE", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "PYTHONIOENCODING", "PSMODULEPATH")
 
 
 class SandboxError(ValueError):
@@ -220,7 +221,9 @@ class Sandbox:
             raise SandboxError(f"not a directory: {repo}")
         self.backend = backend
         self.keep = keep
-        self._tmp = Path(tempfile.mkdtemp(prefix="noema-sandbox-"))
+        # Resolved, so paths relative to it stay relative: %TEMP% can be an 8.3 short name on
+        # Windows (C:\Users\RUNNER~1) and the temp folder a symlink elsewhere (macOS /var).
+        self._tmp = Path(tempfile.mkdtemp(prefix="noema-sandbox-")).resolve()
         self.root = self._tmp / "repo"
         self.root.mkdir()
         self.copied = _copy_repository(self.repo, self.root)
