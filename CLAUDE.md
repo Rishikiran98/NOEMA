@@ -91,6 +91,7 @@ numbers, line counts or test counts.
 | `cpu_platform/fix_search.py` | propose-and-test: N model patches, each validated, applied to a fresh sandbox copy, targeted then full tests; smallest passing diff ([docs/fix-search.md](docs/fix-search.md)) |
 | `cpu_platform/audit.py` | audit reports (Markdown + JSON) per request: request, repository state (tree digest, git), evidence, citations, commands, tests, patch, cost, NOT checked; a reproduction recipe per checked claim ([docs/audit.md](docs/audit.md)) |
 | `cpu_platform/mutate.py`, `bugbench.py` | injected-bug benchmark: AST mutation operators, keep only mutants the tests catch, dev/eval split by function, frozen in `data/bugbench` (eval needs approval); runs fix search per mutant ([docs/bugbench.md](docs/bugbench.md)) |
+| `cpu_platform/qabench.py`, `baselines.py` | repository-QA benchmark with checkable answers, frozen in `data/repoqa` (eval needs approval), and the matched-cost comparison of model alone, model + retrieval and NOEMA ([docs/baselines.md](docs/baselines.md)) |
 | `cpu_platform/launch.py`, `hardware.py` | hardware-aware CPU-only llama.cpp launcher |
 | `cpu_platform/jobs.py` | SQLite job queue |
 | `tests/fake_llama.py` | offline stand-in for llama.cpp's HTTP API (not a model) |
