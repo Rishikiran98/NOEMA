@@ -9,3 +9,6 @@ data/fix_fixtures/
 # Injected-bug benchmark (M4.1): a vendored third-party repository and mutant diffs, not NOEMA code.
 data/bugbench/
 .bugbench-scratch/
+# Raw benchmark results: questions, answers and model replies, not NOEMA code.
+results/raw/
+results/*.jsonl

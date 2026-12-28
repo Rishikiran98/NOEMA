@@ -4,8 +4,8 @@
 results. Four questions are too few to show whether the definition check helps.
 
 Laptop, code `c119f79`, `qwen3-coder-30b-a3b` Q4_K_M, llama.cpp b13709, CPU only. This page was written by
-hand from the saved rows, because `baselines qa` writes its report only at the end. Raw file (on the
-laptop): `m43_qa_dev_v2.jsonl`, 4 rows, SHA-256
+hand from the saved rows, because `baselines qa` writes its report only at the end. Raw file
+([`results/raw`](raw/README.md)): `m43_qa_dev_v2.jsonl`, 4 rows, SHA-256
 `77f9d9ee57ac9170c50f8a4a850a6a9e8a22cb1a15594242be13a4ab5de0567a`.
 
 Each cell: result, samples, CPU-seconds.

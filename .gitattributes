@@ -2,3 +2,4 @@
 data/** -text
 # Recorded by SHA-256.
 results/*.jsonl -text
+results/raw/** -text

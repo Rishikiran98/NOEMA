@@ -21,7 +21,7 @@ history is the progress log at the end of the [roadmap](ROADMAP.md).
 
 | Milestone | State |
 |---|---|
-| M0 Arithmetic baseline | Not started (M0.1, M0.2) |
+| M0 Arithmetic baseline | M0.1 pilot run on 2026-12-20; the decision it was for (M0.2) was not made |
 | M1 Engine foundation | Done, except a recorded tokens/s figure (M1.2): [contract](engine-contract.md), [audit of v0.10](audit-v0.10.md) |
 | M2 Codebase grounding | Done, except a recorded laptop index time (M2.1): [index](repo-index.md), [search](retrieval.md), [questions](repo-qa.md), [citation check](citation-check.md), [injection hardening](injection.md) |
 | M3 Execution and verification | Done; M3.5 stays open because its acceptance is the M4 comparison: [sandbox](sandbox.md), [container](container.md), [test runner](testrun.md), [patches](patch.md), [fix search](fix-search.md), [audit reports](audit.md) |
@@ -44,6 +44,11 @@ Method, costs and limits: [baselines.md](baselines.md). Reports:
 [questions](../results/m43_qa_dev.report.md), [questions, stopped run](../results/m43_qa_dev_v2_partial.report.md),
 [bugs](../results/m43_bugs_dev.report.md), [replay of 136 bugs](../results/m43_bugs_replay_dev.report.md).
 
+**Arithmetic pilot** (M0.1, 20 GSM8K dev questions, [report](../results/raw/m0_pilot_dev20.report.md)): the 8B
+model's single answer was right on 95% at a mean of 136 CPU-seconds. The best 0.6B arms, voting over four
+thinking samples, reached 65% at 358. Dropping samples with wrong arithmetic changed nothing. The report calls
+20 questions a software check, not evidence.
+
 ## What was learned
 
 - All four wrong answers to the 24 questions were missing context, not bad reasoning. In three, the model
@@ -62,11 +67,9 @@ Method, costs and limits: [baselines.md](baselines.md). Reports:
   give one honest test.
 - CPU-seconds on bugs, peak memory, latency percentiles, tokens/s and index time: NOT MEASURED or not recorded.
 - Known gaps in the roadmap, such as 76 of 193 injected bugs that NOEMA's own tests let through.
-- The rows behind the version 1 question report are in the repository
-  ([`m43_qa_dev_v1.jsonl`](../results/m43_qa_dev_v1.jsonl)). The other raw files (`results/*.jsonl`, server logs)
-  are only on the laptop, in `C:\NOEMA\results`: they were not checked for private paths or names, and this
-  repository is public. Hashes of the M4.3 files are in the reports or in
-  [baselines.md](baselines.md). Keep that folder if the raw rows may be needed.
+- Raw result files are in [`results/raw`](../results/raw/README.md), and the version 1 question rows in
+  [`m43_qa_dev_v1.jsonl`](../results/m43_qa_dev_v1.jsonl). Model-server logs, launch files and the fetched
+  GSM8K data are only on the laptop, in `C:\NOEMA`.
 
 ## Picking it up again
 

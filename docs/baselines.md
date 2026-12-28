@@ -106,7 +106,7 @@ Limits:
 - Held-out eval, on questions and bugs: NOT RUN.
 
 SHA-256 of the result files: [`m43_qa_dev_v1.jsonl`](../results/m43_qa_dev_v1.jsonl) (24 rows)
-`bcdce0f8a953600ac127ae68930b5d6ec7ab94934e32df43e0729e97cfb0ec06`; `m43_bugs_dev.jsonl` (40 rows, on the laptop only)
+`bcdce0f8a953600ac127ae68930b5d6ec7ab94934e32df43e0729e97cfb0ec06`; `m43_bugs_dev.jsonl` (40 rows, in [`results/raw`](../results/raw/README.md))
 `b14bbb54c933f2035d800a2e6358eff34080dc82eff23ad37f004c718f8df0d0`.
 
 ## Question comparison, version 2: stopped after 4 of 24 questions

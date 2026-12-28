@@ -1,0 +1,976 @@
+{
+  "experiment": "006 matched-compute small+search vs large",
+  "release": "0.10.0",
+  "recorded_utc": "2026-12-20T21:10:57.566251+00:00",
+  "dataset": {
+    "file": "data\\splits\\dev.jsonl",
+    "sha256": "cb55078ff3d8cd25c175363cc9f0c7a956219e1d0992f5eb629b1f653b838a87",
+    "questions": 20
+  },
+  "source_sha256": "cce853ef7846788ab7a1d4851d68b4dae1534d747baa5db5cce5a01dd4300536",
+  "models": {
+    "large": {
+      "url": "http://127.0.0.1:8081",
+      "server_model_id": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+      "launch_manifest": {
+        "recorded_utc": "2026-12-20T20:26:28.411736+00:00",
+        "model": {
+          "label": "qwen3-8b",
+          "source": "hf",
+          "value": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+          "preset": "qwen3-8b",
+          "params_b": 8.2,
+          "approx_bytes": 5400921374,
+          "role": "general",
+          "active_params_b": null,
+          "hybrid_thinking": true,
+          "estimated_memory_bytes": 6608880926
+        },
+        "llama_cpp": {
+          "argv": [
+            "%USERPROFILE%\\AppData\\Local\\Microsoft\\WinGet\\Packages\\ggml.llamacpp_Microsoft.Winget.Source_8wekyb3d8bbwe\\llama-server.EXE",
+            "--hf-repo",
+            "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+            "--n-gpu-layers",
+            "0",
+            "--threads",
+            "6",
+            "--ctx-size",
+            "4096",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8081",
+            "--threads-batch",
+            "6",
+            "--parallel",
+            "1",
+            "--device",
+            "none",
+            "--jinja",
+            "--reasoning",
+            "auto"
+          ],
+          "version": "built with Clang 20.1.8 for Windows x86_64",
+          "port": 8081,
+          "log_file": "results\\llama_server_8081.log",
+          "api_key": "not configured",
+          "pid": 4804
+        },
+        "settings": {
+          "threads": 6,
+          "ctx_size": 4096,
+          "parallel_slots": 1
+        },
+        "cpu_only": {
+          "requested": true,
+          "n_gpu_layers": 0,
+          "device_none_flag": true,
+          "gpu_env_hidden": [
+            "CUDA_VISIBLE_DEVICES",
+            "GGML_VK_VISIBLE_DEVICES",
+            "HIP_VISIBLE_DEVICES",
+            "ONEAPI_DEVICE_SELECTOR",
+            "ROCR_VISIBLE_DEVICES"
+          ],
+          "log_scan": {
+            "verdict": "no_gpu_backend_seen",
+            "evidence": [],
+            "backend_mentions": []
+          },
+          "hardware_attested": false
+        },
+        "hardware": {
+          "os": "Windows-11-10.0.26300-SP0",
+          "system": "Windows",
+          "machine": "AMD64",
+          "python": "3.13.14",
+          "cpu": {
+            "name": "Intel(R) Core(TM) i7-8850H CPU @ 2.60GHz",
+            "physical_cores": 6,
+            "physical_cores_source": "cim",
+            "logical_cpus": 12
+          },
+          "memory": {
+            "total_bytes": 34164400128,
+            "available_bytes": 19406688256,
+            "total_gb": 31.8,
+            "single_thread_copy_bandwidth_gb_s": 23.7
+          },
+          "gpus": [
+            {
+              "name": "Quadro P600",
+              "vendor": "NVIDIA",
+              "memory_mb": 4096,
+              "source": "nvidia-smi"
+            },
+            {
+              "name": "Intel(R) UHD Graphics 630",
+              "vendor": "Intel",
+              "memory_mb": null,
+              "source": "cim"
+            }
+          ],
+          "gpu_present": true,
+          "recommended": {
+            "threads": 6,
+            "threads_batch": 6,
+            "ctx_size": 4096,
+            "max_inflight": 1,
+            "parallel_slots": 1,
+            "small_model": "qwen3-0.6b",
+            "large_model": "qwen3-8b",
+            "coder_model": "qwen3-coder-30b-a3b",
+            "feasible_models": [
+              "qwen3-0.6b",
+              "qwen3-1.7b",
+              "qwen3-4b",
+              "qwen3-8b",
+              "qwen3-14b",
+              "qwen3-coder-30b-a3b",
+              "qwen2.5-coder-7b"
+            ],
+            "token_rate_estimate_per_s": {
+              "qwen3-0.6b": 34.4,
+              "qwen3-1.7b": 12.0,
+              "qwen3-4b": 8.8,
+              "qwen3-8b": 4.4,
+              "qwen3-14b": 2.4,
+              "qwen3-coder-30b-a3b": 10.9,
+              "qwen2.5-coder-7b": 4.7
+            },
+            "notes": [
+              "threads = physical cores; hyperthreads usually slow down token generation",
+              "token_rate_estimate = single-thread copy bandwidth / bytes read per token (active experts for MoE): order of magnitude only, not a measurement"
+            ]
+          }
+        },
+        "notes": [],
+        "ready": true
+      }
+    },
+    "small": {
+      "url": "http://127.0.0.1:8080",
+      "server_model_id": "Qwen/Qwen3-0.6B-GGUF:Q8_0",
+      "launch_manifest": {
+        "recorded_utc": "2026-12-20T20:24:52.496338+00:00",
+        "model": {
+          "label": "qwen3-0.6b",
+          "source": "hf",
+          "value": "Qwen/Qwen3-0.6B-GGUF:Q8_0",
+          "preset": "qwen3-0.6b",
+          "params_b": 0.6,
+          "approx_bytes": 687194767,
+          "role": "general",
+          "active_params_b": null,
+          "hybrid_thinking": true,
+          "estimated_memory_bytes": 1895154319
+        },
+        "llama_cpp": {
+          "argv": [
+            "%USERPROFILE%\\AppData\\Local\\Microsoft\\WinGet\\Packages\\ggml.llamacpp_Microsoft.Winget.Source_8wekyb3d8bbwe\\llama-server.EXE",
+            "--hf-repo",
+            "Qwen/Qwen3-0.6B-GGUF:Q8_0",
+            "--n-gpu-layers",
+            "0",
+            "--threads",
+            "6",
+            "--ctx-size",
+            "4096",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8080",
+            "--threads-batch",
+            "6",
+            "--parallel",
+            "1",
+            "--device",
+            "none",
+            "--jinja",
+            "--reasoning",
+            "auto"
+          ],
+          "version": "built with Clang 20.1.8 for Windows x86_64",
+          "port": 8080,
+          "log_file": "results\\llama_server_8080.log",
+          "api_key": "not configured",
+          "pid": 18768
+        },
+        "settings": {
+          "threads": 6,
+          "ctx_size": 4096,
+          "parallel_slots": 1
+        },
+        "cpu_only": {
+          "requested": true,
+          "n_gpu_layers": 0,
+          "device_none_flag": true,
+          "gpu_env_hidden": [
+            "CUDA_VISIBLE_DEVICES",
+            "GGML_VK_VISIBLE_DEVICES",
+            "HIP_VISIBLE_DEVICES",
+            "ONEAPI_DEVICE_SELECTOR",
+            "ROCR_VISIBLE_DEVICES"
+          ],
+          "log_scan": {
+            "verdict": "no_gpu_backend_seen",
+            "evidence": [],
+            "backend_mentions": []
+          },
+          "hardware_attested": false
+        },
+        "hardware": {
+          "os": "Windows-11-10.0.26300-SP0",
+          "system": "Windows",
+          "machine": "AMD64",
+          "python": "3.13.14",
+          "cpu": {
+            "name": "Intel(R) Core(TM) i7-8850H CPU @ 2.60GHz",
+            "physical_cores": 6,
+            "physical_cores_source": "cim",
+            "logical_cpus": 12
+          },
+          "memory": {
+            "total_bytes": 34164400128,
+            "available_bytes": 20925808640,
+            "total_gb": 31.8,
+            "single_thread_copy_bandwidth_gb_s": 25.0
+          },
+          "gpus": [
+            {
+              "name": "Quadro P600",
+              "vendor": "NVIDIA",
+              "memory_mb": 4096,
+              "source": "nvidia-smi"
+            },
+            {
+              "name": "Intel(R) UHD Graphics 630",
+              "vendor": "Intel",
+              "memory_mb": null,
+              "source": "cim"
+            }
+          ],
+          "gpu_present": true,
+          "recommended": {
+            "threads": 6,
+            "threads_batch": 6,
+            "ctx_size": 4096,
+            "max_inflight": 1,
+            "parallel_slots": 1,
+            "small_model": "qwen3-0.6b",
+            "large_model": "qwen3-8b",
+            "coder_model": "qwen3-coder-30b-a3b",
+            "feasible_models": [
+              "qwen3-0.6b",
+              "qwen3-1.7b",
+              "qwen3-4b",
+              "qwen3-8b",
+              "qwen3-14b",
+              "qwen3-coder-30b-a3b",
+              "qwen2.5-coder-7b"
+            ],
+            "token_rate_estimate_per_s": {
+              "qwen3-0.6b": 36.3,
+              "qwen3-1.7b": 12.7,
+              "qwen3-4b": 9.3,
+              "qwen3-8b": 4.6,
+              "qwen3-14b": 2.6,
+              "qwen3-coder-30b-a3b": 11.5,
+              "qwen2.5-coder-7b": 5.0
+            },
+            "notes": [
+              "threads = physical cores; hyperthreads usually slow down token generation",
+              "token_rate_estimate = single-thread copy bandwidth / bytes read per token (active experts for MoE): order of magnitude only, not a measurement"
+            ]
+          }
+        },
+        "notes": [],
+        "ready": true
+      }
+    }
+  },
+  "settings": {
+    "arms": [
+      "small_cot",
+      "small_think",
+      "large_cot",
+      "small_cot_vote",
+      "small_cot_checked",
+      "small_think_vote",
+      "small_think_checked"
+    ],
+    "samples": 8,
+    "temperature": 0.7,
+    "max_tokens": null,
+    "seed": 606,
+    "think_samples": 4,
+    "think_budget": 512,
+    "check_policy": "exclude_errors"
+  },
+  "split": {
+    "name": "dev",
+    "eval_run_number": null,
+    "manifest_created_utc": "2026-12-20T20:24:00.314341+00:00"
+  },
+  "servers": {
+    "large": {
+      "model_path": "%USERPROFILE%\\.cache\\huggingface\\hub\\models--Qwen--Qwen3-8B-GGUF\\snapshots\\7c41481f57cb95916b40956ab2f0b139b296d974\\Qwen3-8B-Q4_K_M.gguf",
+      "model_sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+      "model_sha256_note": "computed",
+      "model_ftype": "Q4_K - Medium",
+      "build_info": "b12032-dde879bc4",
+      "chat_template_sha256": "57f1fd00f0013a2be96aa79b857391f27e23df5b5f847072b524c897e24d0361",
+      "total_slots": 1,
+      "n_ctx": 4096
+    },
+    "small": {
+      "model_path": "%USERPROFILE%\\.cache\\huggingface\\hub\\models--Qwen--Qwen3-0.6B-GGUF\\snapshots\\23749fefcc72300e3a2ad315e1317431b06b590a\\Qwen3-0.6B-Q8_0.gguf",
+      "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+      "model_sha256_note": "computed",
+      "model_ftype": "Q8_0",
+      "build_info": "b12032-dde879bc4",
+      "chat_template_sha256": "57f1fd00f0013a2be96aa79b857391f27e23df5b5f847072b524c897e24d0361",
+      "total_slots": 1,
+      "n_ctx": 4096
+    }
+  },
+  "peak_model_rss_mb": {
+    "large": 8867.69140625,
+    "small": 6257.94140625
+  },
+  "evidence": {
+    "cost_metering": "MEASURED: model-server CPU-seconds (psutil)",
+    "model_weights_sha256": "RECORDED",
+    "llama_cpp_build": "RECORDED",
+    "cpu_only_log_check": "RECORDED: no_gpu_backend_seen, no_gpu_backend_seen (log evidence, not hardware attestation)",
+    "peak_model_rss": "MEASURED: large 8868 MB, small 6258 MB",
+    "held_out_evaluation": "NOT RUN (this run used the dev data)",
+    "energy_joules": "NOT RUN",
+    "thermal_throttling": "NOT RUN",
+    "semantic_verification": "NOT CLAIMED: the checker verifies arithmetic and number provenance only"
+  },
+  "hardware": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "system": "Windows",
+    "machine": "AMD64",
+    "python": "3.13.14",
+    "cpu": {
+      "name": "Intel(R) Core(TM) i7-8850H CPU @ 2.60GHz",
+      "physical_cores": 6,
+      "physical_cores_source": "cim",
+      "logical_cpus": 12
+    },
+    "memory": {
+      "total_bytes": 34164400128,
+      "available_bytes": 7255318528,
+      "total_gb": 31.8,
+      "single_thread_copy_bandwidth_gb_s": null
+    },
+    "gpus": [
+      {
+        "name": "Quadro P600",
+        "vendor": "NVIDIA",
+        "memory_mb": 4096,
+        "source": "nvidia-smi"
+      },
+      {
+        "name": "Intel(R) UHD Graphics 630",
+        "vendor": "Intel",
+        "memory_mb": null,
+        "source": "cim"
+      }
+    ],
+    "gpu_present": true,
+    "recommended": {
+      "threads": 6,
+      "threads_batch": 6,
+      "ctx_size": 4096,
+      "max_inflight": 1,
+      "parallel_slots": 1,
+      "small_model": "qwen3-0.6b",
+      "large_model": "qwen3-8b",
+      "coder_model": "qwen3-coder-30b-a3b",
+      "feasible_models": [
+        "qwen3-0.6b",
+        "qwen3-1.7b",
+        "qwen3-4b",
+        "qwen3-8b",
+        "qwen3-14b",
+        "qwen3-coder-30b-a3b",
+        "qwen2.5-coder-7b"
+      ],
+      "token_rate_estimate_per_s": null,
+      "notes": [
+        "threads = physical cores; hyperthreads usually slow down token generation",
+        "token_rate_estimate = single-thread copy bandwidth / bytes read per token (active experts for MoE): order of magnitude only, not a measurement"
+      ]
+    }
+  },
+  "metering_notes": [],
+  "results": {
+    "paired_questions": 20,
+    "cost_unit": "cpu_seconds",
+    "curves": {
+      "small_cot": [
+        {
+          "k": 1,
+          "accuracy": 0.35,
+          "abstain_rate": 0.0,
+          "mean_cost": 18.0562,
+          "p50_cost": 16.5781,
+          "p95_cost": 24.4219,
+          "max_cost": 30.7969,
+          "cost_per_correct": 51.5893,
+          "mean_completion_tokens": 86.2,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0
+        }
+      ],
+      "small_think": [
+        {
+          "k": 1,
+          "accuracy": 0.45,
+          "abstain_rate": 0.0,
+          "mean_cost": 88.7602,
+          "p50_cost": 86.6094,
+          "p95_cost": 128.1875,
+          "max_cost": 129.1094,
+          "cost_per_correct": 197.2448,
+          "mean_completion_tokens": 406,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0
+        }
+      ],
+      "large_cot": [
+        {
+          "k": 1,
+          "accuracy": 0.95,
+          "abstain_rate": 0.0,
+          "mean_cost": 136.3961,
+          "p50_cost": 121.0,
+          "p95_cost": 228.1094,
+          "max_cost": 274.9688,
+          "cost_per_correct": 143.5748,
+          "mean_completion_tokens": 87.8,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0
+        }
+      ],
+      "small_cot_vote": [
+        {
+          "k": 1,
+          "accuracy": 0.35,
+          "abstain_rate": 0.0,
+          "mean_cost": 17.3164,
+          "p50_cost": 17.5156,
+          "p95_cost": 23.3906,
+          "max_cost": 38.9688,
+          "cost_per_correct": 49.4755,
+          "mean_completion_tokens": 78.2,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 2,
+          "accuracy": 0.35,
+          "abstain_rate": 0.0,
+          "mean_cost": 34.5758,
+          "p50_cost": 33.1562,
+          "p95_cost": 52.4219,
+          "max_cost": 70.4376,
+          "cost_per_correct": 98.7879,
+          "mean_completion_tokens": 163.2,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 3,
+          "accuracy": 0.4,
+          "abstain_rate": 0.0,
+          "mean_cost": 52.2906,
+          "p50_cost": 48.2812,
+          "p95_cost": 76.9844,
+          "max_cost": 95.4532,
+          "cost_per_correct": 130.7266,
+          "mean_completion_tokens": 252.3,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 4,
+          "accuracy": 0.4,
+          "abstain_rate": 0.0,
+          "mean_cost": 69.7008,
+          "p50_cost": 67.2813,
+          "p95_cost": 97.75,
+          "max_cost": 137.9532,
+          "cost_per_correct": 174.252,
+          "mean_completion_tokens": 339.1,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 5,
+          "accuracy": 0.55,
+          "abstain_rate": 0.0,
+          "mean_cost": 87.6352,
+          "p50_cost": 78.1562,
+          "p95_cost": 124.3594,
+          "max_cost": 176.6563,
+          "cost_per_correct": 159.3367,
+          "mean_completion_tokens": 428.1,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.01
+        },
+        {
+          "k": 6,
+          "accuracy": 0.55,
+          "abstain_rate": 0.0,
+          "mean_cost": 104.775,
+          "p50_cost": 96.5001,
+          "p95_cost": 146.0782,
+          "max_cost": 206.3125,
+          "cost_per_correct": 190.5,
+          "mean_completion_tokens": 514.1,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0083
+        },
+        {
+          "k": 7,
+          "accuracy": 0.55,
+          "abstain_rate": 0.0,
+          "mean_cost": 121.3985,
+          "p50_cost": 109.4689,
+          "p95_cost": 158.3282,
+          "max_cost": 236.9375,
+          "cost_per_correct": 220.7245,
+          "mean_completion_tokens": 598.4,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0071
+        },
+        {
+          "k": 8,
+          "accuracy": 0.55,
+          "abstain_rate": 0.0,
+          "mean_cost": 138.2016,
+          "p50_cost": 125.1408,
+          "p95_cost": 186.8126,
+          "max_cost": 260.7656,
+          "cost_per_correct": 251.2756,
+          "mean_completion_tokens": 683.4,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0063
+        }
+      ],
+      "small_cot_checked": [
+        {
+          "k": 1,
+          "accuracy": 0.35,
+          "abstain_rate": 0.05,
+          "mean_cost": 17.3164,
+          "p50_cost": 17.5156,
+          "p95_cost": 23.3906,
+          "max_cost": 38.9688,
+          "cost_per_correct": 49.4755,
+          "mean_completion_tokens": 78.2,
+          "verified_sample_rate": 0.95,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 2,
+          "accuracy": 0.4,
+          "abstain_rate": 0.0,
+          "mean_cost": 34.5758,
+          "p50_cost": 33.1562,
+          "p95_cost": 52.4219,
+          "max_cost": 70.4376,
+          "cost_per_correct": 86.4394,
+          "mean_completion_tokens": 163.2,
+          "verified_sample_rate": 0.95,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 3,
+          "accuracy": 0.4,
+          "abstain_rate": 0.0,
+          "mean_cost": 52.2922,
+          "p50_cost": 48.2812,
+          "p95_cost": 76.9844,
+          "max_cost": 95.4532,
+          "cost_per_correct": 130.7305,
+          "mean_completion_tokens": 252.3,
+          "verified_sample_rate": 0.9667,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 4,
+          "accuracy": 0.4,
+          "abstain_rate": 0.0,
+          "mean_cost": 69.7047,
+          "p50_cost": 67.2969,
+          "p95_cost": 97.75,
+          "max_cost": 137.9688,
+          "cost_per_correct": 174.2618,
+          "mean_completion_tokens": 339.1,
+          "verified_sample_rate": 0.9625,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 5,
+          "accuracy": 0.55,
+          "abstain_rate": 0.0,
+          "mean_cost": 87.6422,
+          "p50_cost": 78.1718,
+          "p95_cost": 124.3594,
+          "max_cost": 176.6875,
+          "cost_per_correct": 159.3495,
+          "mean_completion_tokens": 428.1,
+          "verified_sample_rate": 0.95,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 6,
+          "accuracy": 0.55,
+          "abstain_rate": 0.0,
+          "mean_cost": 104.7821,
+          "p50_cost": 96.5157,
+          "p95_cost": 146.0782,
+          "max_cost": 206.3438,
+          "cost_per_correct": 190.5128,
+          "mean_completion_tokens": 514.1,
+          "verified_sample_rate": 0.95,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 7,
+          "accuracy": 0.55,
+          "abstain_rate": 0.0,
+          "mean_cost": 121.4086,
+          "p50_cost": 109.4845,
+          "p95_cost": 158.3282,
+          "max_cost": 236.9688,
+          "cost_per_correct": 220.7429,
+          "mean_completion_tokens": 598.4,
+          "verified_sample_rate": 0.95,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 8,
+          "accuracy": 0.55,
+          "abstain_rate": 0.0,
+          "mean_cost": 138.2117,
+          "p50_cost": 125.1564,
+          "p95_cost": 186.8126,
+          "max_cost": 260.7969,
+          "cost_per_correct": 251.2941,
+          "mean_completion_tokens": 683.4,
+          "verified_sample_rate": 0.9563,
+          "unparseable_rate": 0.0
+        }
+      ],
+      "small_think_vote": [
+        {
+          "k": 1,
+          "accuracy": 0.65,
+          "abstain_rate": 0.0,
+          "mean_cost": 93.2461,
+          "p50_cost": 92.0312,
+          "p95_cost": 124.3125,
+          "max_cost": 125.3281,
+          "cost_per_correct": 143.4555,
+          "mean_completion_tokens": 423.4,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 2,
+          "accuracy": 0.65,
+          "abstain_rate": 0.0,
+          "mean_cost": 181.4945,
+          "p50_cost": 184.4687,
+          "p95_cost": 244.1406,
+          "max_cost": 245.3906,
+          "cost_per_correct": 279.2223,
+          "mean_completion_tokens": 840.0,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 3,
+          "accuracy": 0.65,
+          "abstain_rate": 0.0,
+          "mean_cost": 269.025,
+          "p50_cost": 269.8594,
+          "p95_cost": 363.5156,
+          "max_cost": 363.9844,
+          "cost_per_correct": 413.8846,
+          "mean_completion_tokens": 1249.3,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 4,
+          "accuracy": 0.65,
+          "abstain_rate": 0.0,
+          "mean_cost": 358.2609,
+          "p50_cost": 386.5781,
+          "p95_cost": 482.6094,
+          "max_cost": 491.8594,
+          "cost_per_correct": 551.1706,
+          "mean_completion_tokens": 1665.3,
+          "verified_sample_rate": null,
+          "unparseable_rate": 0.0
+        }
+      ],
+      "small_think_checked": [
+        {
+          "k": 1,
+          "accuracy": 0.65,
+          "abstain_rate": 0.05,
+          "mean_cost": 93.2461,
+          "p50_cost": 92.0312,
+          "p95_cost": 124.3125,
+          "max_cost": 125.3281,
+          "cost_per_correct": 143.4555,
+          "mean_completion_tokens": 423.4,
+          "verified_sample_rate": 0.95,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 2,
+          "accuracy": 0.65,
+          "abstain_rate": 0.0,
+          "mean_cost": 181.4961,
+          "p50_cost": 184.4687,
+          "p95_cost": 244.1406,
+          "max_cost": 245.3906,
+          "cost_per_correct": 279.2247,
+          "mean_completion_tokens": 840.0,
+          "verified_sample_rate": 0.95,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 3,
+          "accuracy": 0.65,
+          "abstain_rate": 0.0,
+          "mean_cost": 269.0289,
+          "p50_cost": 269.875,
+          "p95_cost": 363.5156,
+          "max_cost": 363.9844,
+          "cost_per_correct": 413.8906,
+          "mean_completion_tokens": 1249.3,
+          "verified_sample_rate": 0.9667,
+          "unparseable_rate": 0.0
+        },
+        {
+          "k": 4,
+          "accuracy": 0.65,
+          "abstain_rate": 0.0,
+          "mean_cost": 358.2648,
+          "p50_cost": 386.5781,
+          "p95_cost": 482.6094,
+          "max_cost": 491.8594,
+          "cost_per_correct": 551.1767,
+          "mean_completion_tokens": 1665.3,
+          "verified_sample_rate": 0.975,
+          "unparseable_rate": 0.0
+        }
+      ]
+    },
+    "comparisons": {
+      "small_cot_vote_vs_large_cot": {
+        "reference_accuracy": 0.95,
+        "reference_mean_cost": 136.3961,
+        "matched_k": 7,
+        "matched_accuracy": 0.55,
+        "matched_mean_cost": 121.3985,
+        "accuracy_minus_reference": -0.4,
+        "exploratory_paired_bootstrap_95pct": [
+          -0.6,
+          -0.2
+        ],
+        "wins_only_this_arm": 0,
+        "wins_only_reference": 8,
+        "per_question_matched": {
+          "accuracy": 0.55,
+          "mean_samples_affordable": 6.95,
+          "questions_with_zero_affordable_samples": 0,
+          "abstain_rate": 0.0,
+          "accuracy_minus_reference": -0.4,
+          "exploratory_paired_bootstrap_95pct": [
+            -0.6,
+            -0.2
+          ]
+        },
+        "first_k_reaching_reference_accuracy": null,
+        "cost_ratio_at_that_k": null
+      },
+      "small_cot_checked_vs_large_cot": {
+        "reference_accuracy": 0.95,
+        "reference_mean_cost": 136.3961,
+        "matched_k": 7,
+        "matched_accuracy": 0.55,
+        "matched_mean_cost": 121.4086,
+        "accuracy_minus_reference": -0.4,
+        "exploratory_paired_bootstrap_95pct": [
+          -0.6,
+          -0.2
+        ],
+        "wins_only_this_arm": 0,
+        "wins_only_reference": 8,
+        "per_question_matched": {
+          "accuracy": 0.55,
+          "mean_samples_affordable": 6.95,
+          "questions_with_zero_affordable_samples": 0,
+          "abstain_rate": 0.0,
+          "accuracy_minus_reference": -0.4,
+          "exploratory_paired_bootstrap_95pct": [
+            -0.6,
+            -0.2
+          ]
+        },
+        "first_k_reaching_reference_accuracy": null,
+        "cost_ratio_at_that_k": null
+      },
+      "small_think_vote_vs_large_cot": {
+        "reference_accuracy": 0.95,
+        "reference_mean_cost": 136.3961,
+        "matched_k": 1,
+        "matched_accuracy": 0.65,
+        "matched_mean_cost": 93.2461,
+        "accuracy_minus_reference": -0.3,
+        "exploratory_paired_bootstrap_95pct": [
+          -0.5,
+          -0.1
+        ],
+        "wins_only_this_arm": 0,
+        "wins_only_reference": 6,
+        "per_question_matched": {
+          "accuracy": 0.65,
+          "mean_samples_affordable": 1,
+          "questions_with_zero_affordable_samples": 4,
+          "abstain_rate": 0.2,
+          "accuracy_minus_reference": -0.3,
+          "exploratory_paired_bootstrap_95pct": [
+            -0.5,
+            -0.1
+          ]
+        },
+        "first_k_reaching_reference_accuracy": null,
+        "cost_ratio_at_that_k": null
+      },
+      "small_think_checked_vs_large_cot": {
+        "reference_accuracy": 0.95,
+        "reference_mean_cost": 136.3961,
+        "matched_k": 1,
+        "matched_accuracy": 0.65,
+        "matched_mean_cost": 93.2461,
+        "accuracy_minus_reference": -0.3,
+        "exploratory_paired_bootstrap_95pct": [
+          -0.5,
+          -0.1
+        ],
+        "wins_only_this_arm": 0,
+        "wins_only_reference": 6,
+        "per_question_matched": {
+          "accuracy": 0.65,
+          "mean_samples_affordable": 1,
+          "questions_with_zero_affordable_samples": 4,
+          "abstain_rate": 0.2,
+          "accuracy_minus_reference": -0.3,
+          "exploratory_paired_bootstrap_95pct": [
+            -0.5,
+            -0.1
+          ]
+        },
+        "first_k_reaching_reference_accuracy": null,
+        "cost_ratio_at_that_k": null
+      },
+      "paired_cot_arithmetic_filter_effect": {
+        "same_model_outputs": true,
+        "k": 8,
+        "accuracy_before": 0.55,
+        "accuracy_after": 0.55,
+        "accuracy_difference": 0,
+        "exploratory_paired_bootstrap_95pct": [
+          0.0,
+          0.0
+        ],
+        "sample_arithmetic_error_rate": 0.0375,
+        "sample_checkable_rate": 0.7875,
+        "sample_vote_eligible_rate": 0.9563,
+        "mean_checker_cpu_seconds_per_question": 0.010156,
+        "policy_table": {
+          "strict": {
+            "accuracy": 0.65,
+            "abstain_rate": 0.0,
+            "sample_eligible_rate": 0.75
+          },
+          "exclude_errors": {
+            "accuracy": 0.55,
+            "abstain_rate": 0.0,
+            "sample_eligible_rate": 0.9563
+          },
+          "answer_supported": {
+            "accuracy": 0.65,
+            "abstain_rate": 0.0,
+            "sample_eligible_rate": 0.7188
+          },
+          "grounded": {
+            "accuracy": 0.45,
+            "abstain_rate": 0.1,
+            "sample_eligible_rate": 0.4688
+          }
+        },
+        "scope": "Visible explicit arithmetic equations only; neither semantics nor chain entailment is verified."
+      },
+      "paired_think_arithmetic_filter_effect": {
+        "same_model_outputs": true,
+        "k": 4,
+        "accuracy_before": 0.65,
+        "accuracy_after": 0.65,
+        "accuracy_difference": 0,
+        "exploratory_paired_bootstrap_95pct": [
+          0.0,
+          0.0
+        ],
+        "sample_arithmetic_error_rate": 0.025,
+        "sample_checkable_rate": 0.65,
+        "sample_vote_eligible_rate": 0.975,
+        "mean_checker_cpu_seconds_per_question": 0.003906,
+        "policy_table": {
+          "strict": {
+            "accuracy": 0.65,
+            "abstain_rate": 0.05,
+            "sample_eligible_rate": 0.625
+          },
+          "exclude_errors": {
+            "accuracy": 0.65,
+            "abstain_rate": 0.0,
+            "sample_eligible_rate": 0.975
+          },
+          "answer_supported": {
+            "accuracy": 0.5,
+            "abstain_rate": 0.25,
+            "sample_eligible_rate": 0.4
+          },
+          "grounded": {
+            "accuracy": 0.05,
+            "abstain_rate": 0.85,
+            "sample_eligible_rate": 0.0625
+          }
+        },
+        "scope": "Visible explicit arithmetic equations only; neither semantics nor chain entailment is verified."
+      }
+    }
+  },
+  "limitations": [
+    "CPU-only execution is evidenced by launch manifests and logs, not attested hardware.",
+    "Both servers should run on the same machine, one request at a time; check the manifests.",
+    "Wall-clock cost includes scheduling noise; CPU-seconds exclude memory-stall energy.",
+    "Bootstrap intervals are exploratory; use 100+ held-out questions before drawing conclusions.",
+    "The verifier checks arithmetic and literal provenance only, not the interpretation of the question."
+  ],
+  "warning": "SMOKE TEST ONLY"
+}

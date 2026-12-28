@@ -1,0 +1,57 @@
+{"id": "54", "arm": "small_think", "gold": "40", "answer": "55", "label": "arithmetic_error", "detail": {"wrong_equations": ["7 + (36 + 12) = 7 (actual 55)"]}}
+{"id": "54", "arm": "small_cot_vote", "gold": "40", "answer": "48", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "54", "arm": "small_cot_checked", "gold": "40", "answer": "48", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "54", "arm": "small_think_vote", "gold": "40", "answer": "43", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "54", "arm": "small_think_checked", "gold": "40", "answer": "43", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "54", "arm": "small_cot", "gold": "40", "answer": "48", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "65", "arm": "small_cot_vote", "gold": "36", "answer": "12", "label": "ungrounded_numbers", "detail": {"ungrounded": ["1", "1/2"]}}
+{"id": "65", "arm": "small_cot_checked", "gold": "36", "answer": "12", "label": "ungrounded_numbers", "detail": {"ungrounded": ["1", "1/2"]}}
+{"id": "65", "arm": "small_think_vote", "gold": "36", "answer": "12", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "65", "arm": "small_think_checked", "gold": "36", "answer": "12", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "65", "arm": "small_cot", "gold": "36", "answer": "12", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "65", "arm": "small_think", "gold": "36", "answer": "12", "label": "arithmetic_error", "detail": {"wrong_equations": ["3* (2+1) = 3 (actual 9)"]}}
+{"id": "457", "arm": "small_cot", "gold": "45", "answer": "0", "label": "arithmetic_error", "detail": {"wrong_equations": ["50 - 25 - 30 = 0 (actual -5)"]}}
+{"id": "563", "arm": "small_cot_checked", "gold": "12", "answer": "6", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "563", "arm": "small_think_vote", "gold": "12", "answer": "6", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "563", "arm": "small_think_checked", "gold": "12", "answer": "6", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "563", "arm": "small_cot", "gold": "12", "answer": "6", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "563", "arm": "small_cot_vote", "gold": "12", "answer": "6", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "178", "arm": "small_cot", "gold": "122", "answer": "82", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "285", "arm": "small_think", "gold": "21", "answer": "15/2", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "1309", "arm": "small_cot", "gold": "2280", "answer": "1450", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "1309", "arm": "small_think", "gold": "2280", "answer": "1880", "label": "ungrounded_numbers", "detail": {"ungrounded": ["1450"]}}
+{"id": "1309", "arm": "large_cot", "gold": "2280", "answer": "2180", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "1309", "arm": "small_cot_vote", "gold": "2280", "answer": "1450", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "1309", "arm": "small_cot_checked", "gold": "2280", "answer": "1450", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "1309", "arm": "small_think_vote", "gold": "2280", "answer": "1880", "label": "ungrounded_numbers", "detail": {"ungrounded": ["1130", "1180", "50"]}}
+{"id": "1309", "arm": "small_think_checked", "gold": "2280", "answer": "1880", "label": "ungrounded_numbers", "detail": {"ungrounded": ["1130", "1180", "50"]}}
+{"id": "476", "arm": "small_cot_vote", "gold": "5", "answer": "20", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "476", "arm": "small_cot_checked", "gold": "5", "answer": "20", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "476", "arm": "small_cot", "gold": "5", "answer": "20", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "51", "arm": "small_cot_checked", "gold": "5", "answer": "1", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "51", "arm": "small_think_vote", "gold": "5", "answer": "1", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "51", "arm": "small_think_checked", "gold": "5", "answer": "1", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "51", "arm": "small_cot", "gold": "5", "answer": "1/2", "label": "ungrounded_numbers", "detail": {"ungrounded": ["3"]}}
+{"id": "51", "arm": "small_think", "gold": "5", "answer": "3", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "51", "arm": "small_cot_vote", "gold": "5", "answer": "1", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "1034", "arm": "small_think", "gold": "66", "answer": "210", "label": "ungrounded_numbers", "detail": {"ungrounded": ["18", "48"]}}
+{"id": "191", "arm": "small_think_checked", "gold": "5", "answer": "1/2", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "191", "arm": "small_cot", "gold": "5", "answer": "1/2", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "191", "arm": "small_think", "gold": "5", "answer": "1/2", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "191", "arm": "small_cot_vote", "gold": "5", "answer": "1/2", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "191", "arm": "small_cot_checked", "gold": "5", "answer": "1/2", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "191", "arm": "small_think_vote", "gold": "5", "answer": "1/2", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "209", "arm": "small_cot", "gold": "145", "answer": "29917/100", "label": "arithmetic_error", "detail": {"wrong_equations": ["72000 -  1200 = 69800 (actual 70800)", "69800 / 240 = 29917/100 (actual 1745/6)"]}}
+{"id": "209", "arm": "small_think", "gold": "145", "answer": "150", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "209", "arm": "small_cot_vote", "gold": "145", "answer": "34800", "label": "ungrounded_numbers", "detail": {"ungrounded": ["6"]}}
+{"id": "209", "arm": "small_cot_checked", "gold": "145", "answer": "34800", "label": "ungrounded_numbers", "detail": {"ungrounded": ["6"]}}
+{"id": "209", "arm": "small_think_vote", "gold": "145", "answer": "2400", "label": "arithmetic_error", "detail": {"wrong_equations": ["36000 - 1200 = 34 (actual 34800)"]}}
+{"id": "209", "arm": "small_think_checked", "gold": "145", "answer": "31/2", "label": "wrong_answer_unexplained", "detail": {}}
+{"id": "501", "arm": "small_think", "gold": "273", "answer": "974/5", "label": "ungrounded_numbers", "detail": {"ungrounded": ["180", "360", "8", "90"]}}
+{"id": "1232", "arm": "small_cot", "gold": "15", "answer": "5", "label": "wrong_operation_or_interpretation", "detail": {}}
+{"id": "1232", "arm": "small_think", "gold": "15", "answer": "5", "label": "ungrounded_numbers", "detail": {"ungrounded": ["5"]}}
+{"id": "61", "arm": "small_cot", "gold": "1430", "answer": "1350", "label": "ungrounded_numbers", "detail": {"ungrounded": ["50"]}}
+{"id": "864", "arm": "small_cot_checked", "gold": "80", "answer": "480", "label": "ungrounded_numbers", "detail": {"ungrounded": ["500"]}}
+{"id": "864", "arm": "small_think", "gold": "80", "answer": "480", "label": "ungrounded_numbers", "detail": {"ungrounded": ["500"]}}
+{"id": "864", "arm": "small_cot_vote", "gold": "80", "answer": "480", "label": "ungrounded_numbers", "detail": {"ungrounded": ["500"]}}
+{"id": "228", "arm": "small_cot", "gold": "1", "answer": "9/2", "label": "ungrounded_numbers", "detail": {"ungrounded": ["180", "90"]}}

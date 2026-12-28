@@ -125,7 +125,7 @@ willingness-to-pay test and pricing, and v1.0 once every release gate is met.
 
 Closes out the arithmetic research thread so its result informs the engine design.
 
-- [ ] **M0.1** Run the 20-question GSM8K pilot on the frozen **dev** split and commit its `results/*.report.md`.
+- [x] **M0.1** Run the 20-question GSM8K pilot on the frozen **dev** split and commit its `results/*.report.md`.
   *Setup (once):* `py -m pip install datasets psutil`; `py scripts\fetch_gsm8k.py --limit 200`;
   `py -m cpu_platform.datasets freeze` only if `data\splits\manifest.json` does not exist yet
   (never `--force`); then `py -m cpu_platform.datasets validate`.
@@ -278,3 +278,4 @@ One line per merged PR: `YYYY-MM-DD | task | change | measured result (or NOT RU
 - 2026-12-28 | M4.3 follow-up: definition check | From the saved dev answers: 3 of the 4 wrong answers named code whose definition was never shown. `cpu_platform/definitions.py` finds such names; `RepoQA(follow_definitions=True)` shows the definitions and asks once more (off by default). `baselines qa` version 2: NOEMA uses it and stops at two equal answers; the arms without checks get matching budget, up to 8 samples. 9 new tests | Offline replay of the saved answers: triggers on those 3 questions and 2 right ones; the added text contains the accepted answer for all 3; 56 samples instead of 88 with the same 20 right. Real-model run: NOT RUN
 - 2026-12-28 | M4.3 follow-up: review fixes | Nine findings on the definition check and the comparison: no crash when search finds nothing; a failed or answerless second reply keeps the first reply and its citations; the second prompt keeps the context budget; module-level assignments are read with `ast` (whole, once, also inside `if`/`try`); the first answer's citations are counted from the first answer; `--resume` checks every saved row. Question comparison is now version 3. 7 new tests | Offline replay: the same definitions are found on the saved answers; 3 of 16 second prompts lose one excerpt. Real-model run of version 3: NOT RUN
 - 2026-12-28 | Work stopped | At the owner's request. `docs/STATUS.md` records the state of the project; README and this page link to it | Version 2 question run stopped after 4 of 24: NOEMA 4, without checks 3, model alone 0, too few to conclude (`results/m43_qa_dev_v2_partial.report.md`). Held-out eval: NOT RUN
+- 2026-12-28 | M0.1 | Pilot run on the laptop on 2026-12-20, recorded now with the other raw result files in `results/raw` | 20 GSM8K dev questions (accuracy, mean CPU-seconds): 8B single answer 95%, 136; 0.6B single 35%, 18; thinking 45%, 89; vote of 8 55%, 138; thinking vote of 4 65%, 358; the arithmetic checker changed neither vote. Under 30 questions: a software check, not evidence

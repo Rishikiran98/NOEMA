@@ -12,6 +12,7 @@ results/*
 !results/*.report.md
 # The rows behind the version 1 question report, added when work stopped (docs/STATUS.md).
 !results/m43_qa_dev_v1.jsonl
+!results/raw/
 .env
 *.gguf
 *.sqlite*
