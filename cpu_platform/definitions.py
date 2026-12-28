@@ -16,6 +16,7 @@ It finds missing context. It does not check that an answer is right.
 """
 from __future__ import annotations
 
+import ast
 import re
 
 from .retrieval import Hit, Retriever, file_role, identifiers
@@ -42,39 +43,51 @@ def find(name: str, retriever: Retriever) -> list[Hit]:
     """Where the repository defines ``name``. Tests are used only if nothing else defines it."""
     spans = {(s.path, s.line, s.end_line) for s in retriever.symbols
              if s.name.rsplit(".", 1)[-1] == name}
-    assigned = re.compile(rf"{re.escape(name)}\s*(?::[^=]+)?=(?!=)")
-    for chunk in retriever.chunks:
-        if chunk.language == "python" and chunk.kind == "module" and name in chunk.text:
-            lines = chunk.text.splitlines()
-            for n, line in enumerate(lines):
-                if assigned.match(line):
-                    spans.add((chunk.path, chunk.start_line + n, chunk.start_line + _statement_end(lines, n)))
+    paths = {c.path for c in retriever.chunks
+             if c.language == "python" and c.kind == "module" and name in c.text}
+    for path in paths:
+        spans |= {(path, start, end) for start, end in _assignments(name, _source(path, retriever))}
     hits = [_hit(name, path, start, end, retriever) for path, start, end in sorted(spans)]
     code = [h for h in hits if file_role(h.path, "python") != "test"]
     return code or hits
 
 
-def _statement_end(lines: list[str], start: int) -> int:
-    """Last line of a module-level assignment: it runs on until a new unindented statement."""
-    end = start
-    for n in range(start + 1, len(lines)):
-        if lines[n].strip() and not lines[n][0].isspace() and lines[n][0] not in ")]}":
-            break
-        if lines[n].strip():
-            end = n
-    return end
+def _source(path: str, retriever: Retriever, start: int = 1, end: float = float("inf")) -> str:
+    """Lines ``start``-``end`` of an indexed file, put together from its chunks (which overlap, and
+    leave out some blank lines)."""
+    lines: dict[int, str] = {}
+    for chunk in retriever.chunks:
+        if chunk.path == path and chunk.start_line <= end and start <= chunk.end_line:
+            lines.update((n, line) for n, line in enumerate(chunk.text.splitlines(), chunk.start_line)
+                         if start <= n <= end)
+    return "\n".join(lines.get(n, "") for n in range(start, max(lines, default=0) + 1))
+
+
+def _assignments(name: str, source: str) -> list[tuple[int, int]]:
+    """Line spans of the module-level assignments to ``name``, also inside ``if``, ``try`` and the like."""
+    try:
+        todo: list[ast.AST] = [ast.parse(source)]
+    except (SyntaxError, ValueError):       # the index has no symbols for such a file either
+        return []
+    spans = []
+    while todo:
+        node = todo.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(node, ast.Assign) or isinstance(node, ast.AnnAssign) and node.value:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id == name
+                   for target in targets for n in ast.walk(target)):
+                spans.append((node.lineno, node.end_lineno))
+        elif not isinstance(node, ast.expr):
+            todo += ast.iter_child_nodes(node)
+    return spans
 
 
 def _hit(name: str, path: str, start: int, end: int, retriever: Retriever) -> Hit:
     end = min(end, start + MAX_LINES - 1)
-    lines: dict[int, str] = {}
-    for chunk in retriever.chunks:
-        if chunk.path == path and chunk.start_line <= end and start <= chunk.end_line:
-            for n, line in enumerate(chunk.text.splitlines(), chunk.start_line):
-                if start <= n <= end:
-                    lines[n] = line
-    text = "\n".join(lines.get(n, "") for n in range(start, end + 1))
-    return Hit(f"{path}:{start}-{end}", path, start, end, "definition", name, 0.0, [name], text)
+    return Hit(f"{path}:{start}-{end}", path, start, end, "definition", name, 0.0, [name],
+               _source(path, retriever, start, end))
 
 
 def missing(answer: str, shown: dict[str, Hit], retriever: Retriever, *, final: str | None = None,

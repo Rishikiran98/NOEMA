@@ -107,9 +107,13 @@ preset fits?" was answered `SMALL_DEFAULT`, and the line `SMALL_DEFAULT = "qwen3
 shown.
 
 - It costs at most one extra model call, and needs `max_model_calls` of at least 2 (the default).
+- The second prompt keeps the same context budget: the lowest-ranked excerpts make room, and a definition
+  that does not fit is left out and listed under `not_run`.
+- If the second call fails, or its reply has no answer, the first reply and its citations are returned.
 - The first reply is kept as evidence `draft`; added excerpts are marked `definition:<name>`.
 - It finds missing context. It does not verify the answer.
-- **Off by default**, in the API too, until a real-model run shows that it helps: NOT RUN.
+- **Off by default**, in the API too, until a real-model run shows that it helps. The only run was stopped after
+  4 of 24 questions ([result](../results/m43_qa_dev_v2_partial.report.md)).
 - Module-level constants, functions, methods and classes, in Python only. A name defined in more than
   3 places is skipped.
 

@@ -105,13 +105,17 @@ Limits:
   free memory, which may have affected their times.
 - Held-out eval, on questions and bugs: NOT RUN.
 
-SHA-256 of the result files, which stay on the laptop: `m43_qa_dev.jsonl` (24 rows)
-`bcdce0f8a953600ac127ae68930b5d6ec7ab94934e32df43e0729e97cfb0ec06`; `m43_bugs_dev.jsonl` (40 rows)
+SHA-256 of the result files: [`m43_qa_dev_v1.jsonl`](../results/m43_qa_dev_v1.jsonl) (24 rows)
+`bcdce0f8a953600ac127ae68930b5d6ec7ab94934e32df43e0729e97cfb0ec06`; `m43_bugs_dev.jsonl` (40 rows, on the laptop only)
 `b14bbb54c933f2035d800a2e6358eff34080dc82eff23ad37f004c718f8df0d0`.
 
-## Question comparison, version 2: NOT RUN with a real model
+## Question comparison, version 2: stopped after 4 of 24 questions
 
-What the 24 dev questions showed, read from the saved answers without a model:
+The laptop run of 2026-12-28 was stopped at the owner's request ([partial
+report](../results/m43_qa_dev_v2_partial.report.md)): on 4 questions NOEMA got 4 right, the arm without
+checks 3, the model alone 0. That is too few to conclude anything.
+
+What the 24 dev questions showed with version 1, read from the saved answers without a model:
 - **All four wrong answers were context problems.** In three of them the model named something whose
   definition it was never shown (`tokenize`, `DEFAULT_POLICY`, `SMALL_DEFAULT`). The citation check
   cannot see that. In the fourth, search found the wrong function.
@@ -121,12 +125,18 @@ What the 24 dev questions showed, read from the saved answers without a model:
 What changed:
 - **Definition check** ([repo-qa.md](repo-qa.md)): NOEMA looks up such a definition and asks once more.
   On the saved answers it triggers on those 3 questions and on 2 that were right. For the 3, the text
-  it adds contains the accepted answer. Whether the model then answers correctly is NOT RUN.
+  it adds contains the accepted answer. Whether the model then answers correctly was seen on one of them only (`nq03`).
 - **NOEMA stops when two answers agree,** with or without clean citations. On the saved samples that is
   56 instead of 88, with the same 20 right.
 - **The arms without checks get the freed budget:** model + retrieval keeps NOEMA's first replies and
   draws more samples for what NOEMA spent on second looks. It and the model alone may now draw up to
   8, which also makes the model alone a fairer opponent.
+
+Version 3 (review fixes, 2026-12-28) differs from version 2 in the second look only: its prompt keeps the
+12,000-character context budget, so the lowest-ranked excerpts can be dropped, and if the second reply
+has no answer, the first reply counts together with its own citations. On the saved version 1 answers
+the same definitions are found, and the budget changes the second prompt of 3 of 16 samples (`nq03`,
+`nq28`), by one excerpt each. Version 2 is commit `c119f79`. With a real model, version 3 is NOT RUN.
 
 The check was designed on these 24 dev questions, so a better dev score is expected and is not
 evidence by itself. The held-out 36 are the test.
@@ -142,11 +152,11 @@ Start the model in one PowerShell window and leave it running:
 py -m cpu_platform.launch --model qwen3-coder-30b-a3b --port 8080
 ```
 
-In a second window, all three arms on the 24 dev questions, version 2 (CPU-seconds need `psutil`; version 1
+In a second window, all three arms on the 24 dev questions, version 3 (CPU-seconds need `psutil`; version 1
 is commit `a676b25`):
 
 ```powershell
-py -m cpu_platform.baselines qa --split dev --expect-model qwen3-coder-30b-a3b --server-pid (Get-Process llama-server).Id --out results\m43_qa_dev_v2.jsonl --report results\m43_qa_dev_v2.report.md
+py -m cpu_platform.baselines qa --split dev --expect-model qwen3-coder-30b-a3b --server-pid (Get-Process llama-server).Id --out results\m43_qa_dev_v3.jsonl --report results\m43_qa_dev_v3.report.md
 ```
 
 Then the model alone on a seeded sample of 40 of the November bugs. Docker must be running:

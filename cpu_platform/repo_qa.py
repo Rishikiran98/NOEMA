@@ -165,6 +165,26 @@ def select_context(hits: list[Hit], max_chars: int) -> tuple[dict[str, Hit], int
     return shown, len(hits) - len(shown)
 
 
+def make_room(shown: dict[str, Hit], found: list[Hit], max_chars: int) -> tuple[dict[str, Hit], dict[str, Hit]]:
+    """(excerpts kept, definitions added) within the character budget: the best excerpt stays, then come
+    the definitions that fit, then the other excerpts in rank order while they fit. Ids are not reused."""
+    def size(hit: Hit) -> int:
+        return len(hit.text) + 120
+
+    first = next(iter(shown))
+    used, added = size(shown[first]), []
+    for hit in found:
+        if used + size(hit) <= max_chars:
+            added.append(hit)
+            used += size(hit)
+    kept = {first: shown[first]}
+    for eid, hit in shown.items():
+        if eid != first and used + size(hit) <= max_chars:
+            kept[eid] = hit
+            used += size(hit)
+    return kept, {f"E{len(shown) + n}": hit for n, hit in enumerate(added, 1)}
+
+
 def _excerpt_evidence(shown: dict[str, Hit], source: str) -> list[Evidence]:
     return [Evidence(id=eid, kind="file_span", source=hit.path, start_line=hit.start_line,
                      end_line=hit.end_line, sha256=hashlib.sha256(hit.text.encode("utf-8")).hexdigest(),
@@ -190,6 +210,13 @@ def _screen(shown: dict[str, Hit], not_run: list[NotRun]) -> list[str]:
                                   f"{hit.path}: {len(changes)} control token(s)/invisible character(s) made "
                                   f"inert before the model saw them, e.g. {changes[0]}"[:2000]))
     return flagged_lines
+
+
+def _usable(second: str, draft: str, final_answer) -> bool:
+    """May the second reply replace the first? Not if it is empty or loses the final answer."""
+    if not second.strip():
+        return False
+    return final_answer is None or final_answer(second) is not None or final_answer(draft) is None
 
 
 class RepoQA:
@@ -251,17 +278,23 @@ class RepoQA:
                     not_run.append(NotRun("definition follow-up", "the answer names code whose definition was not "
                                           "shown; the budget allows no second model call"))
                 elif found:
-                    added = {f"E{len(shown) + n}": hit for n, hit in enumerate(found, 1)}
-                    evidence += _excerpt_evidence(added, "definition:")
-                    flagged_lines += _screen(added, not_run)
-                    shown = {**shown, **added}
-                    second = self.model.chat(SYSTEM_PROMPT, build_prompt(question, shown),
-                                             max_tokens=request.budget.max_output_tokens, temperature=temperature,
-                                             thinking=request.thinking, **sampling)
-                    calls.append(second)
-                    evidence.append(Evidence(id="draft", kind="model_output", source="model", excerpt=draft[:4000]))
-                    if second.content.strip():       # an empty second reply keeps the first one
-                        completion = second
+                    kept, added = make_room(shown, found, self.max_context_chars)
+                    if len(added) < len(found):
+                        not_run.append(NotRun("definition follow-up", f"{len(found) - len(added)} definition(s) not "
+                                              f"shown: context budget {self.max_context_chars} characters"))
+                    if added:
+                        second = self._second_look(question, {**kept, **added}, request, temperature, sampling, not_run)
+                        evidence += _excerpt_evidence(added, "definition:")
+                        flagged_lines += _screen(added, not_run)
+                        evidence.append(Evidence(id="draft", kind="model_output", source="model",
+                                                 excerpt=draft[:4000]))
+                        if second is not None:
+                            calls.append(second)
+                            if _usable(second.content, draft, final_answer):
+                                completion, shown = second, {**kept, **added}
+                            else:
+                                not_run.append(NotRun("definition follow-up", "the second reply gave no answer; "
+                                                      "the first reply is returned"))
         except ModelError as exc:
             exc = upstream_error(exc)
             return self._error(request_id, exc, evidence, started)
@@ -315,6 +348,17 @@ class RepoQA:
             from .citation_check import apply_to_result, check_answer, checker_for
             result = apply_to_result(result, check_answer(answer, citations, checker_for(retriever)))
         return result
+
+    def _second_look(self, question, shown, request, temperature, sampling, not_run):
+        """The reply to the prompt with the definitions; None if the call fails (the first reply stands)."""
+        try:
+            return self.model.chat(SYSTEM_PROMPT, build_prompt(question, shown),
+                                   max_tokens=request.budget.max_output_tokens, temperature=temperature,
+                                   thinking=request.thinking, **sampling)
+        except (ModelError, UpstreamUnavailable, UpstreamFailed) as exc:
+            not_run.append(NotRun("definition follow-up", f"the second model call failed ({str(exc)[:200]}); "
+                                                          "the first reply is returned"))
+            return None
 
     def _error(self, request_id, exc, evidence, started) -> EngineResult:
         cost = Cost(total_wall_seconds=round(time.perf_counter() - started, 6))

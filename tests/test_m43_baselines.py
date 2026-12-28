@@ -16,6 +16,8 @@ from cpu_first.core import Completion, ModelTransportError
 from cpu_platform import baselines as bl
 from cpu_platform import bugbench as bb
 from cpu_platform import qabench as qb
+from cpu_platform.repo_index import RepoIndex
+from cpu_platform.retrieval import Retriever
 from cpu_platform.sandbox import DevBackend
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -184,6 +186,40 @@ class Questions(unittest.TestCase):
         self.out.write_text(json.dumps({"id": self.q["id"], "cost_unit": "wall_seconds"}) + "\n", encoding="utf-8")
         with self.assertRaisesRegex(SystemExit, "another version"):
             self.run_one(Script([]), resume=True)
+        self.out.write_text(json.dumps({"id": "not asked now", "cost_unit": "wall_seconds"}) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "another version"):
+            self.run_one(Script([]), resume=True)
+
+    def sample(self, model, **question):
+        manifest = qb.load("dev", QA_DIR)[0]
+        tmp = Path(tempfile.mkdtemp(dir=self.tmp.name))
+        base = qb.materialize_pinned(manifest, "more_itertools", tmp / "repo", REPO_ROOT)
+        with RepoIndex(base, tmp / "i.sqlite") as index:
+            index.update()
+            return bl._repo_sample(model, Retriever(index), {**self.q, **question}, 0, bl.Clock(), 512, str(base))
+
+    def test_a_question_without_excerpts_is_a_missing_answer(self):
+        row = self.sample(Script([]), question="zzqqxx?")
+        self.assertEqual((row["answer"], row["draft"], row["followed"], row["gold_cited"]), (None, None, False, False))
+
+    def test_the_first_answers_citations_are_counted(self):
+        gold = self.q["gold"][0]
+        cite = f"[{gold['path']}:{gold['start']}-{gold['end']}]"
+        for first, second, want in ((cite, "", True), ("", cite, False)):
+            with self.subTest(first=first):
+                row = self.sample(Script([f"{first}\nANSWER: islice_extended", f"{second}\nANSWER: found_it"]),
+                                  answer_type="name")
+                self.assertEqual((row["followed"], row["answer"], row["gold_cited"]), (True, "found_it", want))
+
+    def test_a_failed_second_look_stops_the_run(self):
+        class Fails(Script):
+            def chat(self, *args, **kwargs):
+                if not self.repository:
+                    raise ModelTransportError("refused")
+                return super().chat(*args, **kwargs)
+
+        with self.assertRaises(ModelTransportError):
+            self.sample(Fails(["ANSWER: islice_extended"]), answer_type="name")
 
     def test_without_clean_citations_the_vote_is_returned_and_marked(self):
         (row,) = self.run_one(Script([f"ANSWER: {self.right}"] * 4))

@@ -6,6 +6,9 @@ on their own infrastructure, trust with meaningful work, and pay for. The first 
 teams. General intelligence is a long-term research ambition; commercial reliability is the
 engineering priority.
 
+**Work stopped on 2026-12-28 at the owner's request.** Read [docs/STATUS.md](docs/STATUS.md) first, and
+don't pick up roadmap tasks unless the user asks to restart.
+
 **The plan lives in [docs/ROADMAP.md](docs/ROADMAP.md).** Read it before starting work.
 
 ## How to pick up work

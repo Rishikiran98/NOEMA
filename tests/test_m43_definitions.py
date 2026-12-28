@@ -4,13 +4,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from cpu_first.core import Completion
+from cpu_first.core import Completion, ModelTransportError
 from cpu_platform import definitions
 from cpu_platform.contract import request_from_dict
 from cpu_platform.qabench import extract_answer
 from cpu_platform.repo_index import RepoIndex
-from cpu_platform.repo_qa import RepoQA
-from cpu_platform.retrieval import Retriever
+from cpu_platform.repo_qa import RepoQA, make_room
+from cpu_platform.retrieval import Hit, Retriever
 
 FILES = {
     "app/config.py": 'DEFAULT_PRESET = "tiny-model"\nLIMITS: dict = {\n    "a": 1,\n}\nTIMEOUT = 3\n',
@@ -20,6 +20,11 @@ FILES = {
     "app/local.py": "def run():\n    hidden_local = 5\n    return hidden_local\n",
     "tests/test_fit.py": 'DEFAULT_PRESET = "fake"\nONLY_IN_TESTS = 1\n',
     "secret.env": "API_VALUE = 'x'\n",
+    # A table that crosses the 60-line windows of the index, with unindented lines inside it.
+    "app/table.py": ("import os\n" * 52 + "TABLE = {\n" + "".join(f"    {n}: 0,\n" for n in range(20))
+                     + "# unindented comment\n" + "'last': 1,\n}\n"),
+    "app/compat.py": ("try:\n    import fast\n    SPEEDUP = 7\nexcept ImportError:\n    SPEEDUP = 1\n\n\n"
+                      "class Holder:\n    IN_CLASS = 2\n"),
     **{f"app/many{n}.py": f"def setup():\n    return {n}\n" for n in range(4)},
 }
 QUESTION = "Which preset fits when memory is None?"
@@ -68,6 +73,45 @@ class Definitions(unittest.TestCase):
         self.assertEqual(self.spans("hidden_local"), [])                               # a local variable
         self.assertEqual(self.spans("API_VALUE"), [])                                  # never read: a secret file
         self.assertIn("tiny-model", definitions.find("DEFAULT_PRESET", self.retriever)[0].text)
+
+    def test_whole_assignments_wherever_they_are_in_the_module(self):
+        self.assertEqual(self.spans("TABLE"), [("app/table.py", 53, 76)])       # once, and to its end
+        self.assertIn("'last': 1", definitions.find("TABLE", self.retriever)[0].text)
+        self.assertEqual(self.spans("SPEEDUP"), [("app/compat.py", 3, 3), ("app/compat.py", 5, 5)])
+        self.assertEqual(self.spans("IN_CLASS"), [])
+
+    def test_definitions_stay_within_the_context_budget(self):
+        def hit(name, size):
+            return Hit(name, name, 1, 1, "function", name, 0.0, [], "x" * size)
+        shown = {"E1": hit("a", 380), "E2": hit("b", 380), "E3": hit("c", 80)}      # 500 + 500 + 200
+        kept, added = make_room(shown, [hit("d", 280), hit("e", 900)], 1200)         # 400 fits, 1020 does not
+        self.assertEqual((list(kept), {k: h.path for k, h in added.items()}), (["E1", "E3"], {"E4": "d"}))
+        self.assertEqual(make_room(shown, [hit("e", 900)], 1200), (shown, {}))
+        model = Replies("ANSWER: DEFAULT_PRESET")
+        request = request_from_dict({"question": QUESTION, "task": "repo_ask", "repo": {"path": "r"}})
+        result = RepoQA(model, top_k=1, max_context_chars=10, record_repository_state=False,
+                        follow_definitions=True).ask(request, self.retriever, final_answer=extract_answer)
+        self.assertEqual((result.answer, result.cost.model_calls), ("ANSWER: DEFAULT_PRESET", 1))
+        self.assertTrue(any(n.item == "definition follow-up" for n in result.not_run))
+
+    def test_a_failed_second_call_keeps_the_first_answer(self):
+        class Fails(Replies):
+            def chat(self, *args, **kwargs):
+                if not self.texts:
+                    raise ModelTransportError("context too long")
+                return super().chat(*args, **kwargs)
+
+        result = self.ask(Fails("ANSWER: DEFAULT_PRESET"))
+        self.assertEqual((result.status, result.answer, result.cost.model_calls), ("ok", "ANSWER: DEFAULT_PRESET", 1))
+        self.assertTrue(any("second model call failed" in n.reason for n in result.not_run))
+        self.assertEqual(self.ask(Fails()).status, "error")
+
+    def test_a_second_reply_without_a_final_answer_keeps_the_first_and_its_citations(self):
+        result = self.ask(Replies("See [app/fit.py:4-7].\nANSWER: DEFAULT_PRESET", "Unclear [app/none.py:1-2]."))
+        self.assertEqual(extract_answer(result.answer), "DEFAULT_PRESET")
+        claims = [c.claim for c in result.checked_claims]
+        self.assertTrue(any("app/fit.py" in c for c in claims))
+        self.assertFalse(any("app/none.py" in c for c in claims))
 
     def test_which_names_are_looked_up(self):
         reply = "`preset_fits` compares it with `DEFAULT_PRESET`, says some_other."

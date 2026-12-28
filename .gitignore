@@ -10,6 +10,8 @@ results/*
 # Markdown reports are small, human-readable evidence and are committed (roadmap M0.1).
 # Raw .jsonl outputs and failure dumps stay local.
 !results/*.report.md
+# The rows behind the version 1 question report, added when work stopped (docs/STATUS.md).
+!results/m43_qa_dev_v1.jsonl
 .env
 *.gguf
 *.sqlite*

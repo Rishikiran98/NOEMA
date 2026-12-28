@@ -49,7 +49,9 @@ PAIRS = (("noema", "model_retrieval"), ("noema", "model_alone"), ("model_retriev
 SEED = 20261226
 MAX_SAMPLES = 4
 BASELINE_CAP = 2           # question arms without checks may draw this many times NOEMA's sample limit
-QA_METHOD = 2              # 1: the run of 2026-12-26; 2: definition check, stop at two equal answers
+# 1: the run of 2026-12-26. 2: definition check, stop at two equal answers. 3: as 2, but the second
+# prompt keeps the context budget and a second reply without an answer never counts.
+QA_METHOD = 3
 MODEL_ERRORS = (ModelError, UpstreamUnavailable, UpstreamFailed)
 NEVER_TESTED = frozenset({"no_diff", "rejected", "does_not_apply"})
 BOOTSTRAP_ROUNDS = 5000
@@ -119,17 +121,6 @@ class Clock:
 
 # --------------------------------------------------------------------------- questions
 
-def _cited(result) -> list[tuple[str, int, int]]:
-    out = []
-    for claim in result.unverified_claims:
-        if claim.claim.startswith("citation ") and ":" in claim.claim:
-            path, _, span = claim.claim[len("citation "):].rpartition(":")
-            start, _, end = span.partition("-")
-            if start.isdigit() and end.isdigit():
-                out.append((path, int(start), int(end)))
-    return out
-
-
 def citations_clean(result) -> bool:
     """At least one cited line range was checked and exists, and no citation or quote was refuted."""
     checks = [c for c in result.checked_claims if c.checker.startswith("citation_check.")]
@@ -142,10 +133,15 @@ class _Metered:
 
     def __init__(self, model, clock: Clock):
         self._model, self._clock, self.costs, self.replies = model, clock, [], []
+        self.error = None
         self.model = getattr(model, "model", None)
 
     def chat(self, *args, **kwargs):
-        done, cost = self._clock.timed(lambda: self._model.chat(*args, **kwargs))
+        try:
+            done, cost = self._clock.timed(lambda: self._model.chat(*args, **kwargs))
+        except Exception as exc:
+            self.error = exc
+            raise
         self.costs.append(cost)
         self.replies.append(done.content)
         return done
@@ -156,7 +152,8 @@ def _repo_sample(model, retriever, question: dict, index: int, clock: Clock, max
     """One repository answer. With ``checks``, NOEMA may look up a definition and ask again; the
     ``draft`` is the answer before that, which is what the arm without checks would have."""
     from .contract import request_from_dict
-    from .repo_qa import RepoQA
+    from .repo_qa import RepoQA, parse_citations
+    from .retrieval import Hit
     request = request_from_dict({"question": question["question"], "task": "repo_ask", "repo": {"path": repo_path},
                                  "budget": {"max_output_tokens": max_tokens}})
     metered = _Metered(model, clock)
@@ -167,10 +164,16 @@ def _repo_sample(model, retriever, question: dict, index: int, clock: Clock, max
     if result.status == "error":
         raise UpstreamFailed(result.error.code, result.error.message) if not result.error.retryable \
             else UpstreamUnavailable(result.error.message)
-    cited = _cited(result)
-    draft = qabench.normalize(qabench.extract_answer(metered.replies[0]), question["answer_type"])
+    if metered.error is not None:       # a failed second look: stop the run, as for any failed call
+        raise metered.error
+    # No reply at all: retrieval found nothing, so the model was not asked.
+    first_reply = metered.replies[0] if metered.replies else ""
+    first_shown = {ev.id: Hit(ev.id, ev.source, ev.start_line, ev.end_line, "", None, 0.0, [])
+                   for ev in result.evidence if ev.kind == "file_span" and ev.retrieved_by.startswith("bm25:")}
+    cited = [(c.path, c.start_line, c.end_line) for c in parse_citations(first_reply, first_shown)]
+    draft = qabench.normalize(qabench.extract_answer(first_reply), question["answer_type"])
     answer = qabench.normalize(qabench.extract_answer(result.answer), question["answer_type"])
-    return {"answer": draft if answer is None else answer, "draft": draft, "followed": len(metered.costs) > 1,
+    return {"answer": answer, "draft": draft, "followed": len(metered.costs) > 1,
             "draft_cost": cost - sum(metered.costs[1:]), "clean": citations_clean(result), "cost": cost,
             "gold_cited": any(p == g["path"] and s <= g["end"] and g["start"] <= e
                               for p, s, e in cited for g in question["gold"]),
@@ -236,9 +239,7 @@ def run_qa(split: str, model, out: Path, *, clock: Clock, ids: list[str] | None 
     from .retrieval import Retriever
     manifest, questions = qabench.load(split, bench_dir)
     questions = [q for q in questions if not ids or q["id"] in ids][:limit]
-    rows = _begin(out, resume, {q["id"] for q in questions}, clock.unit)
-    if any(r.get("method", 1) != QA_METHOD for r in rows):
-        raise SystemExit(f"{out} was made by another version of the comparison; choose another --out")
+    rows = _begin(out, resume, {q["id"] for q in questions}, clock.unit, method=QA_METHOD)
     done = {r["id"] for r in rows}
     with tempfile.TemporaryDirectory(prefix="noema-baselines-") as tmp:
         retrievers = {}
@@ -392,7 +393,7 @@ def run_bugs(results: Path, model, out: Path, *, backend_factory, split: str = "
 
 # --------------------------------------------------------------------------- results
 
-def _begin(out: Path, resume: bool, wanted: set[str], unit: str) -> list[dict]:
+def _begin(out: Path, resume: bool, wanted: set[str], unit: str, method: int = 1) -> list[dict]:
     out.parent.mkdir(parents=True, exist_ok=True)
     if not resume:
         if out.is_file() and out.stat().st_size:
@@ -402,6 +403,8 @@ def _begin(out: Path, resume: bool, wanted: set[str], unit: str) -> list[dict]:
     rows = read_jsonl(out) if out.is_file() else []
     if any(r["cost_unit"] != unit for r in rows):
         raise SystemExit(f"{out} was measured in another cost unit than {unit}; costs must not be mixed")
+    if any(r.get("method", 1) != method for r in rows):     # also rows of questions not asked this time
+        raise SystemExit(f"{out} was made by another version of the comparison; choose another --out")
     return [r for r in rows if r["id"] in wanted]
 
 

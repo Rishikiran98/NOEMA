@@ -2,6 +2,8 @@
 
 NOEMA is a CPU-only reasoning engine that runs on your own machine. The product being built is **NOEMA Engine: private codebase reasoning with independent verification**. It answers questions about a repository with citations it checks against the source, and it proposes bug fixes that it tests in a sandbox. Your code, prompts and results stay on the machine by default.
 
+**Work on NOEMA stopped on 2026-12-28.** [Project status](docs/STATUS.md) records what was built, measured and left open.
+
 This is a research preview, not a finished product. Python 3.11 or newer is required. The offline test suite uses the Python standard library and needs no GPU, model weights, or network access. Codebase questions and bug fixing need a separately installed local model. This repository is public and MIT licensed; the plan is in the [roadmap](docs/ROADMAP.md).
 
 ## What it does today
