@@ -85,7 +85,8 @@ test results.
 - **NOEMA beats the model alone** by +79.2 points on questions (paired bootstrap 95%: +62.5 to +95.8)
   and +50.0 on bugs (+35.0 to +65.0). The model alone cannot see the code, so this is a weak
   opponent: only 1 of its 144 patch attempts was usable.
-- **Retrieval gives nearly all of that gain.** NOEMA minus the arm without checks is 0.0 points on
+- **Most of that gain is already there with retrieval alone.** On bugs this is weaker evidence, because
+  the model-alone row differs in build and time used (see the limits). NOEMA minus the arm without checks is 0.0 points on
   questions, where both got the same ones right, and +2.5 on this bug sample (+0.0 to +7.5). The
   replay of all 136 bugs above is the better estimate for bugs: +5.9 (+2.2 to +10.3).
 - **For the go/no-go,** which asks whether NOEMA beats model + retrieval: on questions it does not,
