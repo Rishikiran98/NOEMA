@@ -98,6 +98,21 @@ What gets recorded: latency, tokens, how many citations were inside, overlapping
 outside the excerpts, and your own reading of whether the answer is right. Your reading is
 an observation, not a checker.
 
+## Definition check (optional, M4.3 follow-up)
+
+`RepoQA(follow_definitions=True)`, or `--follow-definitions` on the command line. If the answer names
+code that the repository defines but no excerpt showed, NOEMA adds that definition as an excerpt and
+asks once more ([`definitions.py`](../cpu_platform/definitions.py)). Example from the dev run: "which
+preset fits?" was answered `SMALL_DEFAULT`, and the line `SMALL_DEFAULT = "qwen3-0.6b"` had not been
+shown.
+
+- It costs at most one extra model call, and needs `max_model_calls` of at least 2 (the default).
+- The first reply is kept as evidence `draft`; added excerpts are marked `definition:<name>`.
+- It finds missing context. It does not verify the answer.
+- **Off by default**, in the API too, until a real-model run shows that it helps: NOT RUN.
+- Module-level constants, functions, methods and classes, in Python only. A name defined in more than
+  3 places is skipped.
+
 ## Not done in M2.3
 
 * Injection hardening: see [injection.md](injection.md). Citation checks: see [citation-check.md](citation-check.md).

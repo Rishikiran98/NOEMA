@@ -148,16 +148,42 @@ class Questions(unittest.TestCase):
 
     def test_noema_can_also_lose(self):
         # Clean citations are no proof: here the well-cited answer is the wrong one.
-        model = Script([BAD.format(self.right), BAD.format(self.right), GOOD.format(self.wrong),
-                        BAD.format(self.right)])
+        model = Script([GOOD.format(self.wrong), BAD.format(self.right), BAD.format(self.right)])
         summary = bl.summarize(self.run_one(model))
         self.assertEqual(summary["paired"]["noema_minus_model_retrieval"]["difference"], -1)
         self.assertEqual(summary["citations"]["checked"]["correct"], 0)
 
-    def test_stops_when_two_checked_answers_agree(self):
-        model = Script([GOOD.format(self.right)] * 2)
-        (row,) = self.run_one(model)
-        self.assertEqual(row["arms"]["noema"]["samples"], 2)
+    def test_stops_when_two_answers_agree(self):
+        for reply in (GOOD, BAD):
+            with self.subTest(reply=reply):
+                self.out.unlink(missing_ok=True)
+                (row,) = self.run_one(Script([reply.format(self.right)] * 2))
+                self.assertEqual(row["arms"]["noema"]["samples"], 2)
+
+    def test_a_second_look_is_charged_and_the_other_arm_gets_its_budget(self):
+        class Slow(Script):
+            def chat(self, *args, **kwargs):
+                time.sleep(0.05)
+                return super().chat(*args, **kwargs)
+
+        # islice_extended is defined in the repository; the question's excerpts do not define it.
+        name = {**self.q, "answer_type": "name", "accept": ["found_it"]}
+        gap = "It is `islice_extended`.\nANSWER: islice_extended"
+        model = Slow([gap, "ANSWER: found_it"] * 2 + [gap] * 8)
+        with mock.patch.object(qb, "load", return_value=(qb.load("dev", QA_DIR)[0], [name])):
+            (row,) = self.run_one(model)
+        noema, plain = row["arms"]["noema"], row["arms"]["model_retrieval"]
+        self.assertEqual((noema["correct"], noema["samples"], row["followed"]), (True, 2, 2))
+        self.assertEqual((plain["correct"], row["single_answer"]["correct"]), (False, False))
+        self.assertGreater(plain["samples"], 2)
+        self.assertLessEqual(plain["cost"], noema["cost"] * 1.1)
+        self.assertIn("asked again on 1 / 1 questions (2 samples); 2 sample answers",
+                      bl.render(bl.summarize([row]), "t"))
+
+    def test_rows_of_the_earlier_method_are_not_mixed_in(self):
+        self.out.write_text(json.dumps({"id": self.q["id"], "cost_unit": "wall_seconds"}) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "another version"):
+            self.run_one(Script([]), resume=True)
 
     def test_without_clean_citations_the_vote_is_returned_and_marked(self):
         (row,) = self.run_one(Script([f"ANSWER: {self.right}"] * 4))
