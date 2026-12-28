@@ -6,6 +6,9 @@ on their own infrastructure, trust with meaningful work, and pay for. The first 
 teams. General intelligence is a long-term research ambition; commercial reliability is the
 engineering priority.
 
+**Work stopped on 2026-12-28 at the owner's request.** Read [docs/STATUS.md](docs/STATUS.md) first, and
+don't pick up roadmap tasks unless the user asks to restart.
+
 **The plan lives in [docs/ROADMAP.md](docs/ROADMAP.md).** Read it before starting work.
 
 ## How to pick up work
@@ -82,6 +85,7 @@ numbers, line counts or test counts.
 | `cpu_platform/repo_index.py`, `ignore.py` | local repository index: gitignore-aware walker, secret skipping, `ast` chunks, symbols, incremental SQLite ([docs/repo-index.md](docs/repo-index.md)) |
 | `cpu_platform/retrieval.py` | BM25 search over the index, definitions and call sites, retrieval eval on `data/retrieval` (eval split needs user approval) ([docs/retrieval.md](docs/retrieval.md)) |
 | `cpu_platform/repo_qa.py` | grounded repository Q&A: retrieve, answer with citations, `EngineResult`; `RepoRegistry` allowlist for `/v2/repo/ask` ([docs/repo-qa.md](docs/repo-qa.md)) |
+| `cpu_platform/definitions.py` | definition check: finds names an answer relies on whose definition was not shown, so `RepoQA(follow_definitions=True)` can ask once more; off by default ([docs/repo-qa.md](docs/repo-qa.md)) |
 | `cpu_platform/citation_check.py` | citation verifier: path safety, file/lines/quote checks against the working tree, never reads excluded files; relevance NOT CHECKED ([docs/citation-check.md](docs/citation-check.md)) |
 | `cpu_platform/injection.py`, `injection_eval.py` | prompt-injection hardening (neutralize control tokens and invisible characters, flag instruction-like text) and the canary attack harness on `data/injection` ([docs/injection.md](docs/injection.md)) |
 | `cpu_platform/sandbox.py` | sandbox interface; `dev` backend is NOT a security boundary (temp copy, timeouts, output caps, scrubbed env, POSIX rlimits) ([docs/sandbox.md](docs/sandbox.md)) |

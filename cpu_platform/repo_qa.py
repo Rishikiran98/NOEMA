@@ -34,6 +34,7 @@ from cpu_first.core import ModelError
 from . import __version__
 from .contract import (Cost, EngineRequest, EngineResult, ErrorInfo, Evidence, ModelInfo, NotRun,
                        UnverifiedClaim, not_measured, validate_result)
+from .definitions import missing
 from .engine import UpstreamFailed, UpstreamUnavailable, upstream_error
 from .injection import echoes, instruction_like, neutralize
 from .repo_index import RepoIndex
@@ -164,30 +165,87 @@ def select_context(hits: list[Hit], max_chars: int) -> tuple[dict[str, Hit], int
     return shown, len(hits) - len(shown)
 
 
+def make_room(shown: dict[str, Hit], found: list[Hit], max_chars: int) -> tuple[dict[str, Hit], dict[str, Hit]]:
+    """(excerpts kept, definitions added) within the character budget: the best excerpt stays, then come
+    the definitions that fit, then the other excerpts in rank order while they fit. Ids are not reused."""
+    def size(hit: Hit) -> int:
+        return len(hit.text) + 120
+
+    first = next(iter(shown))
+    used, added = size(shown[first]), []
+    for hit in found:
+        if used + size(hit) <= max_chars:
+            added.append(hit)
+            used += size(hit)
+    kept = {first: shown[first]}
+    for eid, hit in shown.items():
+        if eid != first and used + size(hit) <= max_chars:
+            kept[eid] = hit
+            used += size(hit)
+    return kept, {f"E{len(shown) + n}": hit for n, hit in enumerate(added, 1)}
+
+
+def _excerpt_evidence(shown: dict[str, Hit], source: str) -> list[Evidence]:
+    return [Evidence(id=eid, kind="file_span", source=hit.path, start_line=hit.start_line,
+                     end_line=hit.end_line, sha256=hashlib.sha256(hit.text.encode("utf-8")).hexdigest(),
+                     excerpt=hit.text[:4000], retrieved_by=source + ",".join(hit.matched_terms)[:180])
+            for eid, hit in shown.items()]
+
+
+def _screen(shown: dict[str, Hit], not_run: list[NotRun]) -> list[str]:
+    """Note instruction-like and neutralized text in ``not_run``; return the instruction-like lines."""
+    flagged_lines: list[str] = []
+    for eid, hit in shown.items():
+        findings = instruction_like(hit.text)
+        _, changes = neutralize(hit.text)
+        if findings:
+            lines = hit.text.splitlines()
+            flagged_lines += [lines[f.line - 1] for f in findings]
+            where = ", ".join(f"line {hit.start_line + f.line - 1} ({f.label})" for f in findings[:5])
+            not_run.append(NotRun(f"injection screening {eid}",
+                                  f"{hit.path} contains instruction-like text at {where}; shown to the model "
+                                  "as data with a warning; whether the model ignored it is NOT CHECKED"))
+        if changes:
+            not_run.append(NotRun(f"neutralized {eid}",
+                                  f"{hit.path}: {len(changes)} control token(s)/invisible character(s) made "
+                                  f"inert before the model saw them, e.g. {changes[0]}"[:2000]))
+    return flagged_lines
+
+
+def _usable(second: str, draft: str, final_answer) -> bool:
+    """May the second reply replace the first? Not if it is empty or loses the final answer."""
+    if not second.strip():
+        return False
+    return final_answer is None or final_answer(second) is not None or final_answer(draft) is None
+
+
 class RepoQA:
     def __init__(self, model, *, top_k: int = DEFAULT_TOP_K, max_context_chars: int = DEFAULT_CONTEXT_CHARS,
-                 check_citations: bool = True, record_repository_state: bool = True):
+                 check_citations: bool = True, record_repository_state: bool = True,
+                 follow_definitions: bool = False):
         self.model = model
+        # Second look (cpu_platform.definitions): off until a real-model run shows that it helps.
+        self.follow_definitions = follow_definitions
         self.check_citations = check_citations
         self.record_repository_state = record_repository_state
         self.top_k = top_k
         self.max_context_chars = max_context_chars
 
     def ask(self, request: EngineRequest, retriever: Retriever, *, request_id: str | None = None,
-            answer_format: str = "", temperature: float = 0.0, seed: int | None = None) -> EngineResult:
+            answer_format: str = "", temperature: float = 0.0, seed: int | None = None,
+            final_answer=None) -> EngineResult:
         """``answer_format`` is appended to the question the model sees but not to the search query
         (the M4.2 benchmark asks for a final ``ANSWER:`` line). ``temperature`` and ``seed`` let a
-        caller draw several samples; the defaults are the single deterministic answer."""
+        caller draw several samples; the defaults are the single deterministic answer.
+        ``final_answer`` reads the final answer from a reply (None if there is none), so that
+        ``follow_definitions`` looks up that name and not every name the reply mentions."""
         if request.task != "repo_ask":
             raise ValueError("RepoQA answers task 'repo_ask' only")
         started = time.perf_counter()
         request_id = request_id or request.client_request_id or token_hex(8)
         hits = retriever.search(request.question, k=self.top_k)
         shown, dropped = select_context(hits, self.max_context_chars)
-        evidence = [Evidence(id=eid, kind="file_span", source=hit.path, start_line=hit.start_line,
-                             end_line=hit.end_line, sha256=hashlib.sha256(hit.text.encode("utf-8")).hexdigest(),
-                             excerpt=hit.text[:4000], retrieved_by="bm25:" + ",".join(hit.matched_terms)[:180])
-                    for eid, hit in shown.items()]
+        evidence = _excerpt_evidence(shown, "bm25:")
         root = getattr(getattr(retriever, "index", None), "root", None)
         if root is not None and self.record_repository_state:
             # M3.6: the repository's state, so an audit report can tie citation checks to it.
@@ -198,21 +256,7 @@ class RepoQA:
         if dropped:
             not_run.append(NotRun("context", f"{dropped} retrieved chunk(s) not shown: context budget "
                                               f"{self.max_context_chars} characters"))
-        flagged_lines: list[str] = []
-        for eid, hit in shown.items():
-            findings = instruction_like(hit.text)
-            _, changes = neutralize(hit.text)
-            if findings:
-                lines = hit.text.splitlines()
-                flagged_lines += [lines[f.line - 1] for f in findings]
-                where = ", ".join(f"line {hit.start_line + f.line - 1} ({f.label})" for f in findings[:5])
-                not_run.append(NotRun(f"injection screening {eid}",
-                                      f"{hit.path} contains instruction-like text at {where}; shown to the model "
-                                      "as data with a warning; whether the model ignored it is NOT CHECKED"))
-            if changes:
-                not_run.append(NotRun(f"neutralized {eid}",
-                                      f"{hit.path}: {len(changes)} control token(s)/invisible character(s) made "
-                                      f"inert before the model saw them, e.g. {changes[0]}"[:2000]))
+        flagged_lines = _screen(shown, not_run)
         if not shown:
             cost = Cost(total_wall_seconds=round(time.perf_counter() - started, 6))
             return validate_result(EngineResult(
@@ -220,11 +264,37 @@ class RepoQA:
                 evidence=[], cost=cost, model=None,
                 not_run=[NotRun("model call", "retrieval found no code matching the question; "
                                               "the model was not asked")] + not_measured(cost)))
-        prompt = build_prompt(f"{request.question}\n{answer_format}" if answer_format else request.question, shown)
+        question = f"{request.question}\n{answer_format}" if answer_format else request.question
+        prompt = build_prompt(question, shown)
         sampling = {"seed": seed} if seed is not None else {}
         try:
             completion = self.model.chat(SYSTEM_PROMPT, prompt, max_tokens=request.budget.max_output_tokens,
                                          temperature=temperature, thinking=request.thinking, **sampling)
+            calls = [completion]
+            draft = completion.content.strip()
+            if self.follow_definitions and draft:
+                found = missing(draft, shown, retriever, final=final_answer(draft) if final_answer else None)
+                if found and request.budget.max_model_calls < 2:
+                    not_run.append(NotRun("definition follow-up", "the answer names code whose definition was not "
+                                          "shown; the budget allows no second model call"))
+                elif found:
+                    kept, added = make_room(shown, found, self.max_context_chars)
+                    if len(added) < len(found):
+                        not_run.append(NotRun("definition follow-up", f"{len(found) - len(added)} definition(s) not "
+                                              f"shown: context budget {self.max_context_chars} characters"))
+                    if added:
+                        second = self._second_look(question, {**kept, **added}, request, temperature, sampling, not_run)
+                        evidence += _excerpt_evidence(added, "definition:")
+                        flagged_lines += _screen(added, not_run)
+                        evidence.append(Evidence(id="draft", kind="model_output", source="model",
+                                                 excerpt=draft[:4000]))
+                        if second is not None:
+                            calls.append(second)
+                            if _usable(second.content, draft, final_answer):
+                                completion, shown = second, {**kept, **added}
+                            else:
+                                not_run.append(NotRun("definition follow-up", "the second reply gave no answer; "
+                                                      "the first reply is returned"))
         except ModelError as exc:
             exc = upstream_error(exc)
             return self._error(request_id, exc, evidence, started)
@@ -233,9 +303,9 @@ class RepoQA:
         answer = completion.content.strip()
         citations = []
         model_info = ModelInfo(getattr(self.model, "model", None) or "unknown")
-        cost = Cost(model_calls=1, prompt_tokens=completion.prompt_tokens or 0,
-                    completion_tokens=completion.completion_tokens or 0,
-                    model_wall_seconds=round(completion.latency_s, 6),
+        cost = Cost(model_calls=len(calls), prompt_tokens=sum(c.prompt_tokens or 0 for c in calls),
+                    completion_tokens=sum(c.completion_tokens or 0 for c in calls),
+                    model_wall_seconds=round(sum(c.latency_s for c in calls), 6),
                     total_wall_seconds=round(time.perf_counter() - started, 6))
         unverified = []
         if answer:
@@ -278,6 +348,17 @@ class RepoQA:
             from .citation_check import apply_to_result, check_answer, checker_for
             result = apply_to_result(result, check_answer(answer, citations, checker_for(retriever)))
         return result
+
+    def _second_look(self, question, shown, request, temperature, sampling, not_run):
+        """The reply to the prompt with the definitions; None if the call fails (the first reply stands)."""
+        try:
+            return self.model.chat(SYSTEM_PROMPT, build_prompt(question, shown),
+                                   max_tokens=request.budget.max_output_tokens, temperature=temperature,
+                                   thinking=request.thinking, **sampling)
+        except (ModelError, UpstreamUnavailable, UpstreamFailed) as exc:
+            not_run.append(NotRun("definition follow-up", f"the second model call failed ({str(exc)[:200]}); "
+                                                          "the first reply is returned"))
+            return None
 
     def _error(self, request_id, exc, evidence, started) -> EngineResult:
         cost = Cost(total_wall_seconds=round(time.perf_counter() - started, 6))
@@ -360,6 +441,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-k", type=int, default=DEFAULT_TOP_K, help="excerpts to retrieve")
     parser.add_argument("--max-context-chars", type=int, default=DEFAULT_CONTEXT_CHARS)
     parser.add_argument("--max-output-tokens", type=int, default=1024)
+    parser.add_argument("--follow-definitions", action="store_true",
+                        help="ask a second time when the answer names code whose definition was not shown")
     parser.add_argument("--format", choices=("json", "text"), default="text")
     parser.add_argument("--audit", metavar="DIR", help="also write a Markdown and JSON audit report here (M3.6)")
     args = parser.parse_args(argv)
@@ -376,7 +459,8 @@ def main(argv: list[str] | None = None) -> int:
         with RepoIndex(args.path, args.db) as index:
             index.update()
             retriever = Retriever(index)
-        result = RepoQA(model, top_k=args.k, max_context_chars=args.max_context_chars).ask(request, retriever)
+        result = RepoQA(model, top_k=args.k, max_context_chars=args.max_context_chars,
+                        follow_definitions=args.follow_definitions).ask(request, retriever)
     except (ContractError, ValueError) as exc:
         parser.error(str(exc))
     print(result.to_json() if args.format == "json" else render_text(result))

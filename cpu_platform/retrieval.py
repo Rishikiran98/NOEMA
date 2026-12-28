@@ -121,6 +121,8 @@ class Retriever:
         # uses it to read only files the index accepted.
         self.file_status = {f["path"]: (f["status"], f["skip_reason"], f["sha256"]) for f in index.files()}
         self.chunks: list[Chunk] = index.chunks()
+        # Kept in memory: callers may use the retriever after the index is closed.
+        self.symbols: list[Symbol] = index.symbols()
         self.term_freqs: list[dict[str, int]] = []
         self.lengths: list[int] = []
         df: dict[str, int] = {}

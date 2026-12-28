@@ -13,10 +13,11 @@ Arms, on the same questions or bugs with the same model:
 
 **Matched cost.** On each item NOEMA runs first and its whole cost (model, retrieval, checks) is
 the budget. ``model_alone`` draws samples while the next one, at its mean cost so far, still fits
-(always at least one, at most ``--max-samples``, so it can end below the budget; the report shows
-the cost). On bugs its cost includes the test run that produces the failing output it is shown.
-``model_retrieval`` reuses NOEMA's own samples, because the prompts and seeds are
-identical, and is charged for them; what separates the two arms is then only the checking.
+(always at least one, and on questions up to twice ``--max-samples``, on bugs up to
+``--max-samples``, so it can end below the budget; the report shows the cost). On bugs its cost includes the test run that produces the failing output it is shown.
+``model_retrieval`` reuses NOEMA's own first replies, because the prompts and seeds are
+identical, and is charged for them. On questions it draws more samples for what NOEMA spent on second
+looks (``cpu_platform.definitions``). What separates the two arms is then only the checking.
 
 **Bugs: what the comparison can and cannot show.** The tests that grade a bug fix are the tests
 NOEMA selects with. NOEMA therefore cannot score below ``model_retrieval`` there: only the size of
@@ -47,6 +48,10 @@ ARMS = ("model_alone", "model_retrieval", "noema")
 PAIRS = (("noema", "model_retrieval"), ("noema", "model_alone"), ("model_retrieval", "model_alone"))
 SEED = 20261226
 MAX_SAMPLES = 4
+BASELINE_CAP = 2           # question arms without checks may draw this many times NOEMA's sample limit
+# 1: the run of 2026-12-26. 2: definition check, stop at two equal answers. 3: as 2, but the second
+# prompt keeps the context budget and a second reply without an answer never counts.
+QA_METHOD = 3
 MODEL_ERRORS = (ModelError, UpstreamUnavailable, UpstreamFailed)
 NEVER_TESTED = frozenset({"no_diff", "rejected", "does_not_apply"})
 BOOTSTRAP_ROUNDS = 5000
@@ -116,17 +121,6 @@ class Clock:
 
 # --------------------------------------------------------------------------- questions
 
-def _cited(result) -> list[tuple[str, int, int]]:
-    out = []
-    for claim in result.unverified_claims:
-        if claim.claim.startswith("citation ") and ":" in claim.claim:
-            path, _, span = claim.claim[len("citation "):].rpartition(":")
-            start, _, end = span.partition("-")
-            if start.isdigit() and end.isdigit():
-                out.append((path, int(start), int(end)))
-    return out
-
-
 def citations_clean(result) -> bool:
     """At least one cited line range was checked and exists, and no citation or quote was refuted."""
     checks = [c for c in result.checked_claims if c.checker.startswith("citation_check.")]
@@ -134,21 +128,53 @@ def citations_clean(result) -> bool:
             and all(c.result == "verified" for c in checks))
 
 
-def _repo_sample(model, retriever, question: dict, index: int, clock: Clock, max_tokens: int, repo_path: str) -> dict:
+class _Metered:
+    """The model, with the cost of each call kept apart."""
+
+    def __init__(self, model, clock: Clock):
+        self._model, self._clock, self.costs, self.replies = model, clock, [], []
+        self.error = None
+        self.model = getattr(model, "model", None)
+
+    def chat(self, *args, **kwargs):
+        try:
+            done, cost = self._clock.timed(lambda: self._model.chat(*args, **kwargs))
+        except Exception as exc:
+            self.error = exc
+            raise
+        self.costs.append(cost)
+        self.replies.append(done.content)
+        return done
+
+
+def _repo_sample(model, retriever, question: dict, index: int, clock: Clock, max_tokens: int, repo_path: str,
+                 checks: bool = True) -> dict:
+    """One repository answer. With ``checks``, NOEMA may look up a definition and ask again; the
+    ``draft`` is the answer before that, which is what the arm without checks would have."""
     from .contract import request_from_dict
-    from .repo_qa import RepoQA
+    from .repo_qa import RepoQA, parse_citations
+    from .retrieval import Hit
     request = request_from_dict({"question": question["question"], "task": "repo_ask", "repo": {"path": repo_path},
                                  "budget": {"max_output_tokens": max_tokens}})
-    qa = RepoQA(model, record_repository_state=False)
+    metered = _Metered(model, clock)
+    qa = RepoQA(metered, record_repository_state=False, follow_definitions=checks)
     result, cost = clock.timed(lambda: qa.ask(
         request, retriever, answer_format=qabench.answer_format(question["answer_type"]),
-        temperature=0.0 if index == 0 else 0.7, seed=SEED + index))
+        temperature=0.0 if index == 0 else 0.7, seed=SEED + index, final_answer=qabench.extract_answer))
     if result.status == "error":
         raise UpstreamFailed(result.error.code, result.error.message) if not result.error.retryable \
             else UpstreamUnavailable(result.error.message)
-    cited = _cited(result)
-    return {"answer": qabench.normalize(qabench.extract_answer(result.answer), question["answer_type"]),
-            "clean": citations_clean(result), "cost": cost,
+    if metered.error is not None:       # a failed second look: stop the run, as for any failed call
+        raise metered.error
+    # No reply at all: retrieval found nothing, so the model was not asked.
+    first_reply = metered.replies[0] if metered.replies else ""
+    first_shown = {ev.id: Hit(ev.id, ev.source, ev.start_line, ev.end_line, "", None, 0.0, [])
+                   for ev in result.evidence if ev.kind == "file_span" and ev.retrieved_by.startswith("bm25:")}
+    cited = [(c.path, c.start_line, c.end_line) for c in parse_citations(first_reply, first_shown)]
+    draft = qabench.normalize(qabench.extract_answer(first_reply), question["answer_type"])
+    answer = qabench.normalize(qabench.extract_answer(result.answer), question["answer_type"])
+    return {"answer": answer, "draft": draft, "followed": len(metered.costs) > 1,
+            "draft_cost": cost - sum(metered.costs[1:]), "clean": citations_clean(result), "cost": cost,
             "gold_cited": any(p == g["path"] and s <= g["end"] and g["start"] <= e
                               for p, s, e in cited for g in question["gold"]),
             "gold_shown": any(ev.kind == "file_span" and ev.retrieved_by.startswith("bm25:")
@@ -175,29 +201,35 @@ def answer_question(model, retriever, question: dict, clock: Clock, *, max_sampl
         return {"answer": answer, "correct": qabench.is_correct(answer, question), "samples": len(samples),
                 "cost": round(sum(s["cost"] for s in samples), 4), **extra}
 
-    # NOEMA: sample until two answers with clean citations agree.
+    # NOEMA: sample until two answers agree. Until 2026-12-28 both also needed clean citations; on the
+    # dev run that added samples and no right answers (13/15 right with clean citations, 7/9 without).
     pool: list[dict] = []
     while len(pool) < max_samples:
         pool.append(_repo_sample(model, retriever, question, len(pool), clock, max_tokens, repo_path))
-        clean = Counter(s["answer"] for s in pool if s["clean"] and s["answer"] is not None)
-        if clean and max(clean.values()) >= 2:
+        votes = Counter(s["answer"] for s in pool if s["answer"] is not None)
+        if votes and max(votes.values()) >= 2:
             break
     checked = majority([s["answer"] for s in pool if s["clean"]])
     # No clean sample: the plain vote is still returned, marked unchecked, as NOEMA does today.
     noema = graded(checked if checked is not None else majority([s["answer"] for s in pool]), pool,
                    citations_checked=checked is not None)
     budget = noema["cost"]
-    # The same samples cost the same, so model_retrieval has used the whole budget too.
-    retrieval = graded(majority([s["answer"] for s in pool]), pool)
-    first = graded(pool[0]["answer"], pool[:1])
+    # Without checks: NOEMA's first replies (same prompts and seeds), then more samples for what
+    # NOEMA spent on second looks.
+    plain = [{"answer": s["draft"], "cost": s["draft_cost"]} for s in pool]
+    while fits(sum(s["cost"] for s in plain), len(plain), budget, max_samples * BASELINE_CAP):
+        plain.append(_repo_sample(model, retriever, question, len(plain), clock, max_tokens, repo_path, checks=False))
+    retrieval = graded(majority([s["answer"] for s in plain]), plain)
+    first = graded(plain[0]["answer"], plain[:1])
     alone: list[dict] = []
-    while fits(sum(s["cost"] for s in alone), len(alone), budget, max_samples):
+    while fits(sum(s["cost"] for s in alone), len(alone), budget, max_samples * BASELINE_CAP):
         alone.append(_alone_sample(model, question, len(alone), clock, max_tokens))
     return {"id": question["id"], "repo": question["repo"], "cost_unit": clock.unit,
             "gold_shown": pool[0]["gold_shown"], "gold_cited": pool[0]["gold_cited"],
             "arms": {"model_alone": graded(majority([s["answer"] for s in alone]), alone),
                      "model_retrieval": retrieval, "noema": noema},
-            "single_answer": first, "samples": {"repository": pool, "model_alone": alone}}
+            "single_answer": first, "followed": sum(s["followed"] for s in pool), "method": QA_METHOD,
+            "samples": {"repository": pool, "without_checks": plain[len(pool):], "model_alone": alone}}
 
 
 def run_qa(split: str, model, out: Path, *, clock: Clock, ids: list[str] | None = None, limit: int | None = None,
@@ -207,7 +239,7 @@ def run_qa(split: str, model, out: Path, *, clock: Clock, ids: list[str] | None 
     from .retrieval import Retriever
     manifest, questions = qabench.load(split, bench_dir)
     questions = [q for q in questions if not ids or q["id"] in ids][:limit]
-    rows = _begin(out, resume, {q["id"] for q in questions}, clock.unit)
+    rows = _begin(out, resume, {q["id"] for q in questions}, clock.unit, method=QA_METHOD)
     done = {r["id"] for r in rows}
     with tempfile.TemporaryDirectory(prefix="noema-baselines-") as tmp:
         retrievers = {}
@@ -361,7 +393,7 @@ def run_bugs(results: Path, model, out: Path, *, backend_factory, split: str = "
 
 # --------------------------------------------------------------------------- results
 
-def _begin(out: Path, resume: bool, wanted: set[str], unit: str) -> list[dict]:
+def _begin(out: Path, resume: bool, wanted: set[str], unit: str, method: int = 1) -> list[dict]:
     out.parent.mkdir(parents=True, exist_ok=True)
     if not resume:
         if out.is_file() and out.stat().st_size:
@@ -371,6 +403,8 @@ def _begin(out: Path, resume: bool, wanted: set[str], unit: str) -> list[dict]:
     rows = read_jsonl(out) if out.is_file() else []
     if any(r["cost_unit"] != unit for r in rows):
         raise SystemExit(f"{out} was measured in another cost unit than {unit}; costs must not be mixed")
+    if any(r.get("method", 1) != method for r in rows):     # also rows of questions not asked this time
+        raise SystemExit(f"{out} was made by another version of the comparison; choose another --out")
     return [r for r in rows if r["id"] in wanted]
 
 
@@ -406,6 +440,11 @@ def summarize(rows: list[dict]) -> dict:
             "not_checked": rate([int(a["correct"]) for a in noema if not a["citations_checked"]])}
         out["gold_shown"] = rate([int(r["gold_shown"]) for r in rows])
         out["gold_cited"] = rate([int(r["gold_cited"]) for r in rows])
+        if all("followed" in r for r in rows):
+            out["followed"] = {
+                "questions": sum(r["followed"] > 0 for r in rows),
+                "samples_changed": sum(s["answer"] != s["draft"] for r in rows for s in r["samples"]["repository"]),
+                "samples": sum(r["followed"] for r in rows)}
         out["no_answer"] = {a: sum(r["arms"][a]["answer"] is None for r in rows) for a in arms}
     return out
 
@@ -454,6 +493,11 @@ def render(summary: dict, title: str) -> str:
                   f"the first answer cited them on {summary['gold_cited']['correct']}.", "",
                   "A clean citation means the cited lines exist and quotes match. Whether they support the answer "
                   "is NOT CHECKED."]
+        if "followed" in summary:
+            f = summary["followed"]
+            lines += ["", f"Definition check: NOEMA looked up a definition and asked again on {f['questions']} / "
+                      f"{summary['items']} questions ({f['samples']} samples); {f['samples_changed']} sample answers "
+                      "changed."]
     return "\n".join(lines) + "\n"
 
 

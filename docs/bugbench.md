@@ -190,7 +190,8 @@ machine was suspended. Their results still count.
 
 What this says, and does not:
 - It is one configuration of the M3.5 search. The same samples without test runs fix 61 / 136
-  ([baselines.md](baselines.md), M4.3); the model alone is still NOT RUN.
+  ([baselines.md](baselines.md), M4.3); the model alone fixed 0 of a
+  seeded sample of 40.
 - The gap between NOEMA and more-itertools may partly be contamination: more-itertools is
   public and likely in the model's training data.
 
