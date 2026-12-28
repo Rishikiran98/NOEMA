@@ -42,14 +42,14 @@ Limits:
 Without a model, search shows the gold lines on 19 of the 24 dev questions. The eval split was not
 looked at.
 
-## Result so far: injected bugs, dev split
+## Replay of the November run: 136 injected bugs, dev split
 
 Read off the saved November run, with no new model calls
 ([report](../results/m43_bugs_replay_dev.report.md)):
 
 | Arm | Fixed | Rate | Wilson 95% |
 |---|---|---|---|
-| Model alone | NOT RUN | | |
+| Model alone | NOT RUN on all 136 (40 below) | | |
 | Model + retrieval, first answer only | 58 / 136 | 42.6% | 34.6 to 51.0% |
 | Model + retrieval, no checks, same samples as NOEMA | 61 / 136 | 44.9% | 36.8 to 53.2% |
 | NOEMA in full | 69 / 136 | 50.7% | 42.4 to 59.0% |
@@ -70,7 +70,47 @@ the model would keep its first usable patch. A majority vote gives the same outc
 stops at its first passing patch, which therefore occurs once, and identical patches have identical
 test results.
 
-## Real-model run (laptop): NOT RUN
+## Real-model run on the laptop, dev splits (2026-12-26 and 27)
+
+`qwen3-coder-30b-a3b`, llama.cpp b13709, CPU only, code `a676b25`. Reports:
+[questions](../results/m43_qa_dev.report.md), [bugs](../results/m43_bugs_dev.report.md).
+
+| Arm | 24 questions | 40 bugs (seeded sample) |
+|---|---|---|
+| Model alone | 1 (4.2%) | 0 (0.0%) |
+| Model + retrieval, first answer only | 19 (79.2%) | 17 (42.5%) |
+| Model + retrieval, no checks | 20 (83.3%) | 19 (47.5%) |
+| NOEMA in full | 20 (83.3%) | 20 (50.0%) |
+
+- **NOEMA beats the model alone** by +79.2 points on questions (paired bootstrap 95%: +62.5 to +95.8)
+  and +50.0 on bugs (+35.0 to +65.0). The model alone cannot see the code, so this is a weak
+  opponent: only 1 of its 144 patch attempts was usable.
+- **Retrieval gives nearly all of that gain.** NOEMA minus the arm without checks is 0.0 points on
+  questions, where both got the same ones right, and +2.5 on this bug sample (+0.0 to +7.5). The
+  replay of all 136 bugs above is the better estimate for bugs: +5.9 (+2.2 to +10.3).
+- **For the go/no-go,** which asks whether NOEMA beats model + retrieval: on questions it does not,
+  on this set. On bugs it does by a small margin, on a metric it cannot lose.
+
+Limits:
+- The model alone stopped at 4 attempts, so it used less than the budget: 272 of 1,108 CPU-seconds
+  per question, and 263 of 490 wall seconds per bug.
+- On bugs only the model-alone row is new. The others are the November run on llama.cpp b12032, so
+  that comparison mixes two builds. CPU-seconds on bugs: NOT MEASURED.
+- One November row includes a suspended laptop (`nm-9e9e5b330e`). It counts as a result but not in the
+  mean times, and its budget is the median. Another (`nm-e6b92b321e`) ended in a model error and
+  counts as not fixed.
+- The laptop restarted after bug 35. The run was resumed, and the last 5 bugs ran with very little
+  free memory, which may have affected their times.
+- Held-out eval, on questions and bugs: NOT RUN.
+
+SHA-256 of the result files, which stay on the laptop: `m43_qa_dev.jsonl` (24 rows)
+`bcdce0f8a953600ac127ae68930b5d6ec7ab94934e32df43e0729e97cfb0ec06`; `m43_bugs_dev.jsonl` (40 rows)
+`b14bbb54c933f2035d800a2e6358eff34080dc82eff23ad37f004c718f8df0d0`.
+
+## How to repeat it
+
+Smart App Control in Windows 11 blocked llama.cpp (b12032 and b13709) on this laptop, and the user
+switched it off for the run.
 
 Start the model in one PowerShell window and leave it running:
 

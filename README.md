@@ -44,8 +44,8 @@ The local API also answers codebase questions, at `POST /v2/repo/ask`, for repos
 ## Measured so far
 
 - **Bug fixing:** 69 of 136 injected bugs solved (51%, 95% interval 42 to 59%) on the development split, with `qwen3-coder-30b-a3b` on a laptop CPU, up to 4 candidates each and a median of about 7 minutes per bug. "Solved" means the tests covering that function passed. See the [benchmark](docs/bugbench.md).
-- **Partial baseline.** The same model attempts without NOEMA's test runs fix 61 of 136 (45%), and the first attempt alone fixes 58 (43%). The tests that grade a fix are the ones NOEMA selects with, so it cannot score lower here. The model without NOEMA's code search has not been run, so this does not yet show that NOEMA beats the model alone ([comparison](docs/baselines.md), roadmap task M4.3). The held-out evaluation split has not been run.
-- **Codebase questions:** three real-model questions, checked by hand: two correct, one wrong. A larger benchmark is roadmap task M4.2.
+- **Compared with the model alone** (development splits, same model): NOEMA fixed 20 of 40 sampled bugs and the model alone 0; NOEMA answered 20 of 24 codebase questions correctly and the model alone 1. The model alone cannot see the code, and nearly all of the gain comes from NOEMA's code search. See the [comparison](docs/baselines.md).
+- **What the checks add.** On the 24 questions, nothing: the model with code search and no checks also got 20. On bugs, a little: the same model attempts without NOEMA's test runs fix 61 of 136 (45%), and the first attempt alone fixes 58 (43%). The tests that grade a fix are the ones NOEMA selects with, so it cannot score lower here. The held-out evaluation split has not been run.
 - Broad reliable reasoning, a general reasoning improvement, and production-grade security are goals, not established capabilities. Earlier experiments are preliminary; see [evaluation](docs/evaluation-v09.md) and [research](docs/research.md).
 
 ## Install and verify
